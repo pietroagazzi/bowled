@@ -1,0 +1,9 @@
+[global]
+include = ["**/*.md", "**/*.markdown"]
+cache-dir = ".cache/rumdl"
+
+[MD013]
+line-length = 80
+length-mode = "chars"
+strict = true
+frontmatter = true
