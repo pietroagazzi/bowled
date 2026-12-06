@@ -1,0 +1,69 @@
+{
+  "name": "bowled",
+  "version": "0.2.0",
+  "description": "Bowled: DOM-first black and white OLED component library. Everything on the page is made of real, square, page-aligned pixels of light.",
+  "keywords": [
+    "oled",
+    "pixel",
+    "dot-matrix",
+    "dom",
+    "components",
+    "web-components",
+    "webgl",
+    "canvas",
+    "bitmap-font"
+  ],
+  "license": "MIT",
+  "author": "Pietro Agazzi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pietroagazzi/bowled.git"
+  },
+  "type": "module",
+  "packageManager": "pnpm@12.6.0",
+  "sideEffects": [
+    "./dist/elements.js",
+    "./dist/style.css"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./elements": {
+      "types": "./dist/types/elements/index.d.ts",
+      "default": "./dist/elements.js"
+    },
+    "./plugin": {
+      "types": "./dist/types/plugin/index.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint:markdown": "rumdl check --deny-config-warnings",
+    "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"test/*.test.ts\"",
+    "test:e2e": "node test/e2e.mjs",
+    "bench": "node test/e2e.mjs performance:",
+    "check": "pnpm run format:check && pnpm run lint:markdown && pnpm run typecheck && pnpm test && pnpm run build",
+    "prepublishOnly": "pnpm run check && pnpm run test:e2e"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.1",
+    "prettier": "3.10.1",
+    "rumdl": "0.3.10",
+    "typescript": "^7.0.2"
+  }
+}

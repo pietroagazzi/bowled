@@ -1,0 +1,46 @@
+minimum_pre_commit_version: '4.4.0'
+default_install_hook_types: [pre-commit, pre-push]
+repos:
+  - repo: local
+    hooks:
+      - id: reformat
+        name: Reformat staged files
+        entry: pnpm exec prettier --write --
+        language: unsupported
+        files: '\.(?:[cm]?js|tsx?|jsonc?|ya?ml|md|markdown|css|html)$'
+        require_serial: true
+        stages: [pre-commit]
+      - id: markdown
+        name: Markdown lint (rumdl)
+        entry: pnpm exec rumdl check --deny-config-warnings --
+        language: unsupported
+        files: '\.(?:md|markdown)$'
+        stages: [pre-commit]
+      - id: typecheck
+        name: TypeScript static analysis
+        entry: pnpm run typecheck
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: unit
+        name: Unit and dependency boundary tests
+        entry: pnpm test
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: check
+        name: Format, types, unit tests and build
+        entry: pnpm run check
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: benchmark
+        name: Browser performance benchmark
+        entry: pnpm run bench
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
