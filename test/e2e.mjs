@@ -115,16 +115,18 @@ await test(
         g.setEnd(t, i + 1);
         const b = g.getBoundingClientRect();
         const gl = lib.glyph(t.data[i]);
-        out.push({ ch: t.data[i], left: b.left / p, width: b.width / p, adv: gl.w + 1, lit: lit(b), w: gl.w });
+        out.push({ ch: t.data[i], left: b.left / p, width: b.width / p, lit: lit(b), w: gl.w });
       }
       return out;
     });
     for (const c of r) {
-      assert.equal(c.width, c.adv, c.ch);
+      assert.equal(c.width, 6, c.ch);
+      // narrow glyphs are centred in the five columns of the monospace cell
+      const start = c.left + ((5 - c.w) >> 1);
       if (c.ch === ' ') assert.equal(c.lit.n, 0);
       else
-        (assert.equal(c.lit.x0, c.left, `${c.ch} left edge`),
-          assert.equal(c.lit.x1, c.left + c.w - 1, `${c.ch} right edge`));
+        (assert.equal(c.lit.x0, start, `${c.ch} left edge`),
+          assert.equal(c.lit.x1, start + c.w - 1, `${c.ch} right edge`));
     }
   },
   { html: P },
@@ -237,7 +239,7 @@ await test(
     assert.ok(await page.evaluate(() => s.matches(':open')));
     const h = await hue(page, await page.screenshot());
     assert.equal(h.max, 0);
-    assert.match(await page.evaluate(() => getComputedStyle(s.options[1]).fontFamily), /^"?Bowled Sans/);
+    assert.match(await page.evaluate(() => getComputedStyle(s.options[1]).fontFamily), /^"?Bowled Mono/);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     assert.equal(await page.evaluate(() => s.value), 'Two');
@@ -270,7 +272,7 @@ await test(
     assert.deepEqual(r.native, Array(3).fill('rgba(0, 0, 0, 0)'));
   },
   {
-    html: '<p id="a" style="margin:0 0 0 40px">ab <a href="#">cd</a> <u>ef</u> <s>gh</s> ij</p>',
+    html: '<p id="a" style="margin:0 0 0 40px">ab <a href="#">cd</a> <u>ef</u> <s>gh</s> mn</p>',
     options: { persistence: 0, ripple: false },
   },
 );
@@ -651,7 +653,7 @@ await test(
       'textbox "Name"',
       'checkbox "Ok" [checked]',
       'switch "Light"',
-      'img "Wi-Fi"',
+      'img "Star"',
       'img "Photo"',
       'slider "Vol"',
     ])
