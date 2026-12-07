@@ -4,9 +4,11 @@ import { version } from '../package.json';
 
 // chunky enough for the lattice to be seen, finer on phones where 3px leaves about 20 characters a line
 const narrow = matchMedia('(max-width: 760px)');
-const pitch = () => (narrow.matches ? 2.5 : 3);
+// below this width "BOWLED" and "FOUR LINES." no longer fit on one line at 2.5px
+const small = matchMedia('(max-width: 380px)');
+const pitch = () => (small.matches ? 2 : narrow.matches ? 2.5 : 3);
 const display = createBowled({ pitch: pitch(), glow: 0 });
-narrow.addEventListener('change', () => display.configure({ pitch: pitch() }));
+for (const query of [narrow, small]) query.addEventListener('change', () => display.configure({ pitch: pitch() }));
 
 document.querySelector('#version')!.textContent = `V${version}`;
 

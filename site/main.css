@@ -341,9 +341,10 @@ footer img {
     font-weight: 400;
   }
 
+  /* the package name is 20 characters, which only fit a phone without the bold column */
   .install {
     font-size: calc(var(--bowled-px) * 8);
-    white-space: nowrap;
+    font-weight: 400;
   }
 
   .actions {
@@ -383,5 +384,16 @@ footer img {
   .programs > :last-child,
   .cell .bowled-row > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
+  }
+}
+
+/* a phone on its side: the square artwork must not be taller than the screen */
+@media (orientation: landscape) and (max-height: 500px) {
+  .knot {
+    width: 80svh;
+  }
+
+  .screen {
+    width: 75svh;
   }
 }
