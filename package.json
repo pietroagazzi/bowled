@@ -61,7 +61,7 @@
     "prepublishOnly": "pnpm run check && pnpm run test:e2e"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.65.2",
     "prettier": "3.10.1",
