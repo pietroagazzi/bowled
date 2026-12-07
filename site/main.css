@@ -1,0 +1,387 @@
+/* Only `--bowled-*` properties reach the panel: native borders and backgrounds are never painted. */
+html {
+  background: #000;
+  color: #d0d0d0;
+  scroll-behavior: smooth;
+}
+
+body {
+  --pad: calc(var(--bowled-px) * 19);
+}
+
+section {
+  padding: calc(var(--pad) * 1.5) var(--pad);
+}
+
+h2 {
+  font-size: calc(var(--bowled-px) * 24);
+  line-height: 1.25;
+}
+
+.bar {
+  --bowled-rule: var(--bowled-line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--bowled-px) * 5);
+  padding: calc(var(--bowled-px) * 5) var(--pad);
+}
+
+.bar nav {
+  margin: 0;
+}
+
+.bowled-on .brand {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bowled-px) * 4);
+  text-decoration: none;
+}
+
+.brand img {
+  width: calc(var(--bowled-px) * 15);
+}
+
+.hero {
+  position: relative;
+  padding-top: calc(var(--pad) / 2);
+  padding-bottom: var(--pad);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(var(--bowled-px) * 4);
+}
+
+.knot {
+  position: absolute;
+  top: calc(var(--bowled-px) * 20);
+  right: var(--pad);
+  width: min(44%, 620px);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.hero h1,
+.pitch {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+}
+
+.hero h1 {
+  margin: calc(var(--bowled-px) * 16) 0 calc(var(--bowled-px) * 13);
+  font-size: calc(var(--bowled-px) * 64);
+  line-height: 1;
+}
+
+.pitch {
+  max-width: min(100%, calc(var(--bowled-px) * 220));
+}
+
+.claim {
+  font-weight: 700;
+}
+
+.short,
+.narrow {
+  display: none;
+}
+
+.dither {
+  height: calc(var(--bowled-px) * 4);
+}
+
+.ticker {
+  --bowled-bg: #fff;
+  padding: calc(var(--bowled-px) * 4) 0;
+}
+
+.ticker bowled-marquee {
+  color: #000;
+  font-size: calc(var(--bowled-px) * 16);
+  line-height: 1.25;
+}
+
+.specs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0 calc(var(--pad) - var(--bowled-px) * 12);
+}
+
+.specs div {
+  --bowled-rule: var(--bowled-line);
+  padding: var(--pad) calc(var(--bowled-px) * 12);
+}
+
+.specs dd {
+  margin: 0;
+  color: #fff;
+  font-size: calc(var(--bowled-px) * 32);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.specs dt {
+  color: var(--bowled-dim);
+  text-transform: uppercase;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pad);
+  align-items: start;
+}
+
+/* the code sample needs 44 characters in a row, more than half a screen holds */
+#start {
+  grid-template-columns: minmax(0, calc(var(--bowled-px) * 280));
+}
+
+.bowled-on .effects {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.effects li {
+  --bowled-rule: var(--bowled-line);
+}
+
+.bowled-on .effects button {
+  justify-content: flex-start;
+  width: 100%;
+  --bowled-border: transparent;
+  font-size: calc(var(--bowled-px) * 16);
+  text-transform: uppercase;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--bowled-px) * 4);
+}
+
+.screen {
+  --bowled-border: #fff;
+  padding: calc(var(--bowled-px) * 4);
+}
+
+.screen bowled-anim {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--pad);
+  margin-bottom: var(--pad);
+}
+
+.head > * {
+  margin: 0;
+}
+
+.head p {
+  max-width: calc(var(--bowled-px) * 140);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cell {
+  --bowled-border: var(--bowled-line);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--bowled-px) * 7);
+  min-width: 0;
+  padding: calc(var(--bowled-px) * 8);
+}
+
+.cell > .bowled-stack {
+  width: 100%;
+}
+
+.bowled-on .cell :is(input[type='text'], input[type='range'], progress) {
+  width: 100%;
+}
+
+.bowled-on .inverse {
+  --bowled-bg: #fff;
+  color: #000;
+}
+
+.bowled-on .code {
+  --bowled-border: #fff;
+  margin: 0;
+}
+
+.code figcaption,
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(var(--bowled-px) * 5);
+}
+
+.code figcaption {
+  --bowled-bg: #fff;
+  padding: calc(var(--bowled-px) * 3) calc(var(--bowled-px) * 6);
+  color: #000;
+}
+
+/* a wrapped line loses the indentation that makes code readable */
+.code pre {
+  margin: 0;
+  padding: calc(var(--bowled-px) * 6);
+  overflow-x: auto;
+  color: #fff;
+  white-space: pre;
+}
+
+footer {
+  --bowled-bg: #fff;
+  padding: calc(var(--pad) * 1.5) var(--pad) var(--pad);
+  color: #000;
+}
+
+.bowled-on footer :is(a, hr) {
+  --bowled-rule: #000;
+  color: #000;
+}
+
+footer img {
+  width: calc(var(--bowled-px) * 24);
+}
+
+.install {
+  font-size: calc(var(--bowled-px) * 32);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+@media (max-width: 1200px) {
+  .bar .bowled-ghost {
+    display: none;
+  }
+
+  .knot {
+    position: static;
+    display: block;
+    width: min(100%, 480px);
+    margin: 0 auto;
+  }
+
+  .hero h1 {
+    margin-top: calc(var(--bowled-px) * -10);
+    font-size: calc(var(--bowled-px) * 40);
+  }
+
+  .specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .field {
+    max-width: 600px;
+  }
+
+  .install {
+    font-size: calc(var(--bowled-px) * 24);
+  }
+}
+
+@media (max-width: 760px) {
+  body {
+    --pad: calc(var(--bowled-px) * 6);
+  }
+
+  .tags span:not(:first-child),
+  .long {
+    display: none;
+  }
+
+  .short,
+  .narrow {
+    display: block;
+  }
+
+  #version {
+    display: none;
+  }
+
+  .knot {
+    width: min(100%, 240px);
+  }
+
+  .hero h1 {
+    font-size: calc(var(--bowled-px) * 24);
+  }
+
+  /* bold takes a seventh column per glyph, which is what breaks "LIGHTS ON." in two */
+  h2 {
+    font-size: calc(var(--bowled-px) * 16);
+    font-weight: 400;
+  }
+
+  .install {
+    font-size: calc(var(--bowled-px) * 8);
+    white-space: nowrap;
+  }
+
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .specs {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .specs div {
+    padding: calc(var(--bowled-px) * 8) var(--pad);
+  }
+
+  .specs dd {
+    font-size: calc(var(--bowled-px) * 16);
+  }
+
+  .bowled-on .effects button {
+    font-size: calc(var(--bowled-px) * 8);
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* even columns, so that no button or badge is left over on a ragged line */
+  .programs,
+  .cell .bowled-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .programs > :last-child,
+  .cell .bowled-row > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

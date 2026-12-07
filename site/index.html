@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bowled - every pixel a square of light</title>
+    <meta name="description" content="Bowled renders HTML as a black-and-white OLED panel of square pixels." />
+    <link rel="icon" href="bowled.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="main.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="./">
+        <img src="bowled.svg" alt="" />
+        <strong>BOWLED</strong>
+        <small id="version"></small>
+      </a>
+      <nav class="bowled-row">
+        <a class="bowled-btn bowled-ghost" href="#elements">Elements</a>
+        <a class="bowled-btn bowled-ghost" href="#effects">Effects</a>
+        <a class="bowled-btn bowled-ghost" href="#start">Quick start</a>
+        <a class="bowled-btn" href="https://github.com/pietroagazzi/bowled">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="tags bowled-dim">
+          <span>MODE // OLED</span>
+          <span>PALETTE // BLACK + WHITE</span>
+          <span>PIXEL // SQUARE</span>
+        </p>
+        <bowled-model
+          class="knot"
+          mesh="knot"
+          shade="chrome"
+          spin="0.4"
+          max-zoom="8"
+          label="A chrome torus knot"
+        ></bowled-model>
+        <h1 data-bowled-enter="glitch">BOWLED</h1>
+        <div class="pitch">
+          <p class="claim bowled-bright">
+            ALL DOM UNDERNEATH.<br />EVERY PIXEL A <br class="narrow" />SQUARE OF LIGHT.
+          </p>
+          <p class="long">
+            Bowled renders HTML as a black-and-white OLED panel of square pixels. Text selection, forms, keyboard
+            navigation and screen readers keep working.
+          </p>
+          <p class="short">HTML drawn as an OLED panel. Selection, forms and screen readers intact.</p>
+          <div class="bowled-row actions">
+            <a class="bowled-btn bowled-solid" href="#start">pnpm add @agazzipietro/bowled</a>
+            <a class="bowled-btn" href="https://github.com/pietroagazzi/bowled">Read the source</a>
+          </div>
+        </div>
+      </section>
+
+      <div class="dither" aria-hidden="true"></div>
+      <div class="ticker" aria-hidden="true">
+        <bowled-marquee speed="40">
+          DOM FIRST ■ SQUARE PIXELS ■ NO HUE ■ ZERO DEPENDENCIES ■ BITMAP FONT ■ MIT ■
+        </bowled-marquee>
+      </div>
+
+      <dl class="specs">
+        <div>
+          <dd>0</dd>
+          <dt>Runtime dependencies</dt>
+        </div>
+        <div>
+          <dd>55</dd>
+          <dt>KiB gzip budget</dt>
+        </div>
+        <div>
+          <dd>5×7</dd>
+          <dt>Hand-drawn bitmap font</dt>
+        </div>
+        <div>
+          <dd>8</dd>
+          <dt>Reveal effects</dt>
+        </div>
+      </dl>
+
+      <section id="effects" class="split">
+        <div>
+          <p class="bowled-dim">// PRESS TO REPLAY</p>
+          <h2>HIT THE<br />SCREEN HARD.</h2>
+          <ol id="effect-list" class="effects"></ol>
+        </div>
+        <div class="field">
+          <div class="screen">
+            <bowled-anim id="field" program="caustics" label="Animated field"></bowled-anim>
+          </div>
+          <div id="program-list" class="bowled-row programs" role="group" aria-label="Animation program"></div>
+        </div>
+      </section>
+
+      <section id="elements">
+        <div class="head">
+          <h2>REAL CONTROLS.<br />LIT LIKE GLASS.</h2>
+          <p>
+            No hue. Hierarchy is light: bright for what matters, dim for the rest. Disabled and invalid read by the
+            shape of the border.
+          </p>
+        </div>
+        <div class="grid">
+          <div class="cell">
+            <small>BUTTON</small>
+            <div class="bowled-row">
+              <button type="button">Outline</button>
+              <button type="button" class="bowled-solid">Solid</button>
+              <button type="button" class="bowled-ghost">Ghost</button>
+              <button type="button" disabled>Disabled</button>
+            </div>
+          </div>
+          <div class="cell">
+            <small>INPUT</small>
+            <label class="bowled-stack">Name <input type="text" placeholder="type something" /></label>
+          </div>
+          <div class="cell">
+            <small>SLIDER + PROGRESS</small>
+            <label class="bowled-stack">Gain <input id="gain" type="range" min="0" max="100" value="72" /></label>
+            <label class="bowled-stack">Level <progress id="level" max="100" value="72"></progress></label>
+          </div>
+          <div class="cell">
+            <small>CHECK + BADGE</small>
+            <label class="bowled-field"><input type="checkbox" checked /><span>Keep the DOM</span></label>
+            <div class="bowled-row">
+              <span class="bowled-badge">MODEL</span>
+              <span class="bowled-badge">ANIM</span>
+              <span class="bowled-badge">SPRITE</span>
+              <span class="bowled-badge">CANVAS</span>
+              <span class="bowled-badge inverse">MARQUEE</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="dither soft" aria-hidden="true"></div>
+
+      <section id="start" class="split">
+        <div>
+          <p class="bowled-dim">// QUICK START</p>
+          <h2>FOUR LINES.<br />LIGHTS ON.</h2>
+          <p>
+            Write regular HTML or use the typed <strong>ui</strong> factories. Pass a selector to render a single
+            container.
+          </p>
+        </div>
+        <figure class="code">
+          <figcaption><span>MAIN.TS</span><span>TYPESCRIPT</span></figcaption>
+          <pre><code>import { createBowled } from '@agazzipietro/bowled';
+import { ui } from '@agazzipietro/bowled/elements';
+
+createBowled();
+document.body.append(
+  ui.heading(1, 'Hello', { enter: 'ink' }),
+  ui.button('Press', { variant: 'solid' }),
+);</code></pre>
+        </figure>
+      </section>
+    </main>
+
+    <footer>
+      <p class="bowled-row"><img src="bowled.svg" alt="Bowled logo" /> // INSTALL</p>
+      <p class="install">pnpm add @agazzipietro/bowled</p>
+      <hr />
+      <p class="credits">
+        <span>MIT LICENSE</span>
+        <span>BY PIETRO AGAZZI</span>
+        <a href="https://github.com/pietroagazzi/bowled">GITHUB</a>
+      </p>
+    </footer>
+  </body>
+</html>

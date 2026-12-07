@@ -53,6 +53,8 @@ pre-commit install
   characters per line in Markdown.
 - `pnpm run check` checks formatting, Markdown and types, runs unit tests and
   enforces a 55 KiB gzip budget for the build.
+- `pnpm run site:dev` serves the showcase in `site/` on port 4173, and
+  `pnpm run site` builds it into `site-dist/` for GitHub Pages.
 - `pnpm run bench` measures scrolling with 5,000 elements at 1920 x 1080.
 - `pnpm run test:e2e` runs the full browser suite. Add a name fragment to
   filter.

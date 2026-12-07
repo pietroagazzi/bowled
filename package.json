@@ -51,6 +51,8 @@
     "format:check": "prettier --check .",
     "lint:markdown": "rumdl check --deny-config-warnings",
     "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
+    "site": "node scripts/site.mjs",
+    "site:dev": "node scripts/site.mjs --serve",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"test/*.test.ts\"",
     "test:e2e": "node test/e2e.mjs",
