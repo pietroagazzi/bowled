@@ -12,11 +12,11 @@ export interface Plugin {
   /** Used like effects; where an effect has the same name, the transition is used. */
   transitions?: Record<string, Transition>;
   fields?: Record<string, Field>;
-  /** For `<bowled-anim>`, once `bowled/elements` is loaded. */
+  /** For `<bowled-anim>`, once `@agazzipietro/bowled/elements` is loaded. */
   programs?: Record<string, ProgramFactory>;
-  /** For `<bowled-model>`, once `bowled/elements` is loaded. */
+  /** For `<bowled-model>`, once `@agazzipietro/bowled/elements` is loaded. */
   surfaces?: Record<string, ParametricSurface>;
-  /** 8 rows of `#` / `.` art, for `<bowled-icon>`, once `bowled/elements` is loaded. */
+  /** 8 rows of `#` / `.` art, for `<bowled-icon>`, once `@agazzipietro/bowled/elements` is loaded. */
   icons?: Record<string, string[]>;
   /** Painters for the elements their `match` selects. */
   controls?: Record<string, Control>;

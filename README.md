@@ -13,12 +13,12 @@ readers. It has no runtime dependencies.
 ## Quick start
 
 ```sh
-pnpm add bowled
+pnpm add @agazzipietro/bowled
 ```
 
 ```ts
-import { createBowled } from 'bowled';
-import { ui } from 'bowled/elements';
+import { createBowled } from '@agazzipietro/bowled';
+import { ui } from '@agazzipietro/bowled/elements';
 
 createBowled();
 document.body.append(

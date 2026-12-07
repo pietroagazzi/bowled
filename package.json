@@ -1,6 +1,6 @@
 {
-  "name": "bowled",
-  "version": "0.2.0",
+  "name": "@agazzipietro/bowled",
+  "version": "0.1.0",
   "description": "Bowled: DOM-first black and white OLED component library. Everything on the page is made of real, square, page-aligned pixels of light.",
   "keywords": [
     "oled",
@@ -65,5 +65,8 @@
     "prettier": "3.10.1",
     "rumdl": "0.3.10",
     "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
