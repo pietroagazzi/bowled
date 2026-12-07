@@ -59,12 +59,14 @@
     "test": "node --test \"test/*.test.ts\"",
     "test:e2e": "node test/e2e.mjs",
     "bench": "node test/e2e.mjs performance:",
+    "version": "git-cliff --tag v$npm_package_version -o CHANGELOG.md && prettier --write CHANGELOG.md && git add CHANGELOG.md",
     "check": "pnpm run format:check && pnpm run lint:markdown && pnpm run typecheck && pnpm test && pnpm run build",
     "prepublishOnly": "pnpm run check && pnpm run test:e2e"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
+    "git-cliff": "^2.14.2",
     "playwright-core": "^1.65.2",
     "prettier": "3.10.2",
     "rumdl": "0.3.10",
