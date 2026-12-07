@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Bowled - every pixel a dot of light</title>
-    <meta name="description" content="Bowled renders HTML as a black-and-white OLED panel of round pixels." />
+    <meta
+      name="description"
+      content="Bowled repaints ordinary HTML as a black-and-white OLED panel of dots, while the real DOM keeps text selection, forms, keyboard focus and screen readers working. Zero dependencies, 55 KiB gzip."
+    />
     <link rel="icon" href="bowled.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="main.css" />
     <script type="module" src="main.js"></script>
@@ -17,6 +20,7 @@
         <small id="version"></small>
       </a>
       <nav class="bowled-row">
+        <a class="bowled-btn bowled-ghost" href="#how">How it works</a>
         <a class="bowled-btn bowled-ghost" href="#elements">Elements</a>
         <a class="bowled-btn bowled-ghost" href="#effects">Effects</a>
         <a class="bowled-btn bowled-ghost" href="#start">Quick start</a>
@@ -38,10 +42,11 @@
         <div class="pitch">
           <p class="claim bowled-bright">ALL DOM UNDERNEATH.<br />EVERY PIXEL A <br class="narrow" />DOT OF LIGHT.</p>
           <p class="long">
-            Bowled renders HTML as a black-and-white OLED panel of round pixels. Text selection, forms, keyboard
-            navigation and screen readers keep working.
+            Bowled takes the page you already wrote and repaints it as a black-and-white OLED panel: every box, letter
+            and image becomes a lattice of dots. The real elements stay underneath, so selection, forms, keyboard focus
+            and screen readers work as they always did.
           </p>
-          <p class="short">HTML drawn as an OLED panel. Selection, forms and screen readers intact.</p>
+          <p class="short">Your HTML, repainted as dots of light. Selection, forms and screen readers still work.</p>
           <div class="bowled-row actions">
             <a class="bowled-btn bowled-solid" href="#start">pnpm add @agazzipietro/bowled</a>
             <a class="bowled-btn" href="https://github.com/pietroagazzi/bowled">Read the source</a>
@@ -52,7 +57,7 @@
       <div class="dither" aria-hidden="true"></div>
       <div class="ticker" aria-hidden="true">
         <bowled-marquee speed="40">
-          DOM FIRST ■ ROUND PIXELS ■ NO HUE ■ ZERO DEPENDENCIES ■ BITMAP FONT ■ MIT ■
+          DOM FIRST ■ SQUARE OR ROUND PIXELS ■ 5×7 BITMAP FONT ■ WEBGL OR CANVAS 2D ■ ZERO DEPENDENCIES ■ MIT ■
         </bowled-marquee>
       </div>
 
@@ -62,22 +67,63 @@
           <dt>Runtime dependencies</dt>
         </div>
         <div>
-          <dd>55</dd>
-          <dt>KiB gzip budget</dt>
+          <dd>55<small>KiB</small></dd>
+          <dt>Gzip ceiling, checked on every build</dt>
         </div>
         <div>
-          <dd>5×7</dd>
-          <dt>Hand-drawn bitmap font</dt>
+          <dd>16</dd>
+          <dt>Grey levels, dithered between</dt>
         </div>
         <div>
-          <dd>8</dd>
-          <dt>Reveal effects</dt>
+          <dd>6</dd>
+          <dt>Custom elements</dt>
         </div>
       </dl>
+
+      <section id="how">
+        <div class="head">
+          <h2>HOW IT<br />WORKS</h2>
+          <p>One canvas over the page. Nothing to rewrite, nothing taken away.</p>
+        </div>
+        <div class="grid">
+          <div class="cell">
+            <small>01 KEEP YOUR HTML</small>
+            <p>
+              Ordinary markup and CSS layout, from any framework or none. Bowled reads what the browser has already laid
+              out: no new templating, no virtual DOM.
+            </p>
+          </div>
+          <div class="cell">
+            <small>02 PAINTED AS LIGHT</small>
+            <p>
+              Boxes, glyphs and images are snapped to a lattice of dots and drawn with WebGL, or Canvas 2D where WebGL
+              is missing. Colour becomes brightness.
+            </p>
+          </div>
+          <div class="cell">
+            <small>03 NOTHING TAKEN AWAY</small>
+            <p>
+              The real elements stay in the page. Selection, validation, tab order and screen readers work because they
+              are still the browser's own.
+            </p>
+          </div>
+          <div class="cell">
+            <small>04 TUNED, NOT LOCKED</small>
+            <p>
+              Pitch, pixel shape, grey levels, glow, a lamp that follows the pointer. Plugins add effects, programs,
+              meshes and controls. Reduced motion is respected.
+            </p>
+          </div>
+        </div>
+      </section>
 
       <section id="effects" class="split">
         <div>
           <h2>REVEAL<br />EFFECTS</h2>
+          <p>
+            Any element can switch on with an effect: add <strong class="token">data-bowled-enter</strong> in the
+            markup, or call <strong>display.animate()</strong> to play one on demand.
+          </p>
           <p class="bowled-dim">Press an effect to replay it.</p>
           <ol id="effect-list" class="effects"></ol>
         </div>
@@ -86,6 +132,10 @@
             <bowled-anim id="field" program="caustics" label="Animated field"></bowled-anim>
           </div>
           <div id="program-list" class="bowled-row programs" role="group" aria-label="Animation program"></div>
+          <p class="bowled-dim">
+            Simulations and fields that react to the pointer. Move over the panel, or press and hold. Your own run
+            through <strong>registerProgram()</strong>.
+          </p>
         </div>
       </section>
 
@@ -124,8 +174,45 @@
               <span class="bowled-badge">ANIM</span>
               <span class="bowled-badge">SPRITE</span>
               <span class="bowled-badge">CANVAS</span>
+              <span class="bowled-badge">ICON</span>
               <span class="bowled-badge inverse">MARQUEE</span>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="custom">
+        <div class="head">
+          <h2>BEYOND<br />HTML</h2>
+          <p>Six custom elements draw what markup cannot, on the same lattice as the text around them.</p>
+        </div>
+        <div class="grid">
+          <div class="cell">
+            <small>&lt;BOWLED-MODEL&gt;</small>
+            <p>
+              3D meshes in six shading styles. Drag to turn, pinch to zoom, double-click to reset. The knot above is
+              one.
+            </p>
+          </div>
+          <div class="cell">
+            <small>&lt;BOWLED-ANIM&gt;</small>
+            <p>Procedural animation and simulations, from fluid to the Game of Life, on a grid of cells.</p>
+          </div>
+          <div class="cell">
+            <small>&lt;BOWLED-SPRITE&gt;</small>
+            <p>Frame animation from a sprite sheet or from ASCII art, one image pixel to one dot.</p>
+          </div>
+          <div class="cell">
+            <small>&lt;BOWLED-CANVAS&gt;</small>
+            <p>A drawing callback with direct access to the dots, for charts, meters and anything bespoke.</p>
+          </div>
+          <div class="cell">
+            <small>&lt;BOWLED-MARQUEE&gt;</small>
+            <p>Text that scrolls in a loop, like the ticker at the top of this page.</p>
+          </div>
+          <div class="cell">
+            <small>&lt;BOWLED-ICON&gt;</small>
+            <p>8×8 icons from hex rows. Register a set of your own and use them by name.</p>
           </div>
         </div>
       </section>
@@ -136,8 +223,12 @@
         <div>
           <h2>QUICK START</h2>
           <p>
-            Write regular HTML or use the typed <strong>ui</strong> factories. Pass a selector to render a single
-            container.
+            Install the package and call <strong>createBowled()</strong>. Write regular HTML or use the typed
+            <strong>ui</strong> factories.
+          </p>
+          <p>
+            Pass a selector to render a single container, and call <strong>destroy()</strong> when it unmounts. Pixels
+            are square unless you ask for round ones, as this page does.
           </p>
         </div>
         <figure class="code">
@@ -145,12 +236,43 @@
           <pre><code>import { createBowled } from '@agazzipietro/bowled';
 import { ui } from '@agazzipietro/bowled/elements';
 
-createBowled();
+createBowled({ shape: 'round', pitch: 3 });
 document.body.append(
   ui.heading(1, 'Hello', { enter: 'ink' }),
   ui.button('Press', { variant: 'solid' }),
 );</code></pre>
         </figure>
+      </section>
+
+      <section id="limits">
+        <div class="head">
+          <h2>GOOD TO<br />KNOW</h2>
+          <p>
+            Bowled paints the DOM itself, so it covers part of what a browser renders.
+            <a href="https://github.com/pietroagazzi/bowled#known-limitations">All limitations</a>
+          </p>
+        </div>
+        <div class="grid">
+          <div class="cell">
+            <small>NO COLOUR</small>
+            <p>Every hue becomes a light level. That is the point, but it rules out colour-coded interfaces.</p>
+          </div>
+          <div class="cell">
+            <small>TEXT IT CANNOT REACH</small>
+            <p>Text in ::before, ::after and shadow roots stays invisible. Emoji are left blank.</p>
+          </div>
+          <div class="cell">
+            <small>CSS DECORATION</small>
+            <p>
+              Native backgrounds and borders are not painted. Set <span class="token">--bowled-bg</span> and
+              <span class="token">--bowled-border</span> instead.
+            </p>
+          </div>
+          <div class="cell">
+            <small>BROWSERS</small>
+            <p>The full suite runs on Chromium. Firefox and WebKit run smoke tests on the Canvas 2D renderer.</p>
+          </div>
+        </div>
       </section>
     </main>
 

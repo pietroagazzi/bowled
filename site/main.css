@@ -96,6 +96,11 @@ h2 {
   display: none;
 }
 
+/* identifiers are only readable whole: the browser would otherwise break them at their hyphens */
+.token {
+  white-space: nowrap;
+}
+
 .dither {
   height: calc(var(--bowled-px) * 4);
 }
@@ -130,6 +135,13 @@ h2 {
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
+}
+
+/* a unit at the size of the number would not fit a quarter of a laptop screen */
+.specs dd small {
+  margin-left: calc(var(--bowled-px) * 2);
+  font-size: calc(var(--bowled-px) * 8);
+  font-weight: 400;
 }
 
 .specs dt {
@@ -168,9 +180,18 @@ h2 {
 }
 
 .field {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: calc(var(--bowled-px) * 4);
+}
+
+/* the four programs need 26em in a row: in less they would leave the last one alone on a line */
+@container (max-width: 26em) {
+  .programs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .screen {
@@ -283,6 +304,13 @@ footer img {
   line-height: 1.25;
 }
 
+/* four figures in a row need about 1270px at the desktop pitch */
+@media (max-width: 1279px) {
+  .specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1200px) {
   .bar .bowled-ghost {
     display: none;
@@ -298,10 +326,6 @@ footer img {
   .hero h1 {
     margin-top: calc(var(--bowled-px) * -10);
     font-size: calc(var(--bowled-px) * 40);
-  }
-
-  .specs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .split {
@@ -381,23 +405,28 @@ footer img {
   }
 
   /* even columns, so that no button or badge is left over on a ragged line */
-  .programs,
   .cell .bowled-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
 
-  .programs > :last-child:nth-child(odd),
   .cell .bowled-row > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 }
 
-/* a phone on its side: the square artwork must not be taller than the screen */
+/* a phone on its side: the square artwork must not be taller than the screen, and beside the title it leaves the
+   pitch in view */
 @media (orientation: landscape) and (max-height: 500px) {
   .knot {
-    width: 80svh;
+    position: absolute;
+    width: min(40%, 75svh);
+    margin: 0;
+  }
+
+  .hero h1 {
+    margin-top: calc(var(--bowled-px) * 16);
   }
 
   .screen {

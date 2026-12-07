@@ -2,13 +2,14 @@ import { createBowled, ink } from '../src/index.ts';
 import { ui } from '../src/elements/index.ts';
 import { version } from '../package.json';
 
-// chunky enough for the lattice to be seen, finer on phones where 3px leaves about 20 characters a line
-const narrow = matchMedia('(max-width: 760px)');
-// below this width "BOWLED" and "QUICK START" no longer fit on one line at 2.5px
-const small = matchMedia('(max-width: 380px)');
-const pitch = () => (small.matches ? 2 : narrow.matches ? 2.5 : 3);
+// chunky enough for the lattice to be seen, finer below laptop widths where 3px leaves too few characters a line
+const tablet = matchMedia('(max-width: 1024px)');
+// pitch snaps to device pixels, so 2.5 becomes 2.67 on a 3x phone: too coarse for a body text column, and a
+// phone on its side would otherwise get the desktop pitch on a screen 400px tall
+const phone = matchMedia('(max-width: 480px), (max-height: 500px)');
+const pitch = () => (phone.matches ? 2 : tablet.matches ? 2.5 : 3);
 const display = createBowled({ pitch: pitch(), shape: 'round', glow: 0 });
-for (const query of [narrow, small]) query.addEventListener('change', () => display.configure({ pitch: pitch() }));
+for (const query of [tablet, phone]) query.addEventListener('change', () => display.configure({ pitch: pitch() }));
 
 document.querySelector('#version')!.textContent = `V${version}`;
 
