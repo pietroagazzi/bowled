@@ -8,6 +8,8 @@ export interface BowledRuntimeOptions {
   pitch?: number;
   /** Pixel side as a fraction of the pitch, 0-1. Default 0.9. */
   dot?: number;
+  /** Pixel shape. Default 'square'. */
+  shape?: 'square' | 'round';
   /** Bloom strength. Default 0, which disables it. */
   glow?: number;
   /** Time constant of the pixel response in ms. Default 35; 0 = instant. */
@@ -16,7 +18,7 @@ export interface BowledRuntimeOptions {
   tones?: number;
   /** A lamp that follows the pointer and the focus, leaving the rest in half-light. Default false. */
   light?: boolean | LightOptions;
-  /** Spawn a pixel ripple on pointer press. Default true. */
+  /** Spawn a pixel ripple on pointer press. Default true; `data-bowled-ripple="off"` opts one element out. */
   ripple?: boolean;
   /** Passed to `use`. Registries are shared by the whole page, so `destroy()` leaves them installed. */
   plugins?: Plugin[];

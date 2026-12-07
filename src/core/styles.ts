@@ -26,6 +26,15 @@ export const css =
   '@layer bowled{' +
   ':root{--bowled-px:1px;--bowled-ink:#d0d0d0;--bowled-bright:#fff;--bowled-dim:#8e8e8e;--bowled-line:#545454;--bowled-off:#0e0e0e}' +
   'body.bowled-on{margin:0;min-height:100vh}' +
+  // the page scrollbar belongs to the root element, which nothing set on body reaches
+  ':root:has(>body.bowled-on){color-scheme:dark}' +
+  // Chrome ignores ::-webkit-scrollbar wherever the standard properties are set, so each engine gets only one of the two
+  '@supports not selector(::-webkit-scrollbar){:root:has(>body.bowled-on),.bowled-on{scrollbar-color:#555 #000;scrollbar-width:thin}}' +
+  // touch screens keep their overlay scrollbars
+  '@media screen and (pointer:fine) and (forced-colors:none){' +
+  ':root:has(>body.bowled-on)::-webkit-scrollbar,.bowled-on::-webkit-scrollbar,.bowled-on ::-webkit-scrollbar{width:calc(var(--bowled-px)*4);height:calc(var(--bowled-px)*4);background:#000}' +
+  ':root:has(>body.bowled-on)::-webkit-scrollbar-thumb,.bowled-on::-webkit-scrollbar-thumb,.bowled-on ::-webkit-scrollbar-thumb{background:var(--bowled-line) padding-box;border:var(--bowled-px) solid #0000;min-height:calc(var(--bowled-px)*8);min-width:calc(var(--bowled-px)*8)}' +
+  ':root:has(>body.bowled-on)::-webkit-scrollbar-thumb:hover,.bowled-on::-webkit-scrollbar-thumb:hover,.bowled-on ::-webkit-scrollbar-thumb:hover{background-color:var(--bowled-ink)}}' +
   '.bowled-canvas{position:fixed;left:0;top:0;z-index:-1;pointer-events:none;display:block}' +
   '.bowled-el{display:inline-block;vertical-align:middle;width:calc(var(--bowled-px)*var(--bowled-cols,16));height:calc(var(--bowled-px)*var(--bowled-rows,16));max-width:100%;contain:strict;&[hidden]{display:none}}' +
   '@media print{.bowled-canvas{display:none}.bowled-on,.bowled-on *{color:#000!important;-webkit-text-fill-color:#000!important;background:none!important}}' +
@@ -34,7 +43,7 @@ export const css =
   '--u:var(--bowled-px);position:relative;isolation:isolate;background:#000;color:var(--bowled-ink);color-scheme:dark;accent-color:#fff;-webkit-tap-highlight-color:transparent;' +
   "font:400 calc(var(--u)*8)/1.5 'Bowled Mono',monospace;letter-spacing:0;" +
   'overflow-wrap:break-word;text-rendering:geometricPrecision;font-kerning:none;font-variant-ligatures:none;' +
-  '-webkit-text-size-adjust:none;text-size-adjust:none;scrollbar-color:#555 #000;scrollbar-width:thin;' +
+  '-webkit-text-size-adjust:none;text-size-adjust:none;' +
   '&:not(body){overflow:clip;&>.bowled-canvas{position:absolute}}' +
   '@media screen and (forced-colors:none){' +
   '&,& :where(button,input,select,textarea,summary,a,code,kbd,pre,li),& ::placeholder{-webkit-text-fill-color:transparent}' +

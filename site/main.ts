@@ -4,10 +4,10 @@ import { version } from '../package.json';
 
 // chunky enough for the lattice to be seen, finer on phones where 3px leaves about 20 characters a line
 const narrow = matchMedia('(max-width: 760px)');
-// below this width "BOWLED" and "FOUR LINES." no longer fit on one line at 2.5px
+// below this width "BOWLED" and "QUICK START" no longer fit on one line at 2.5px
 const small = matchMedia('(max-width: 380px)');
 const pitch = () => (small.matches ? 2 : narrow.matches ? 2.5 : 3);
-const display = createBowled({ pitch: pitch(), glow: 0 });
+const display = createBowled({ pitch: pitch(), shape: 'round', glow: 0 });
 for (const query of [narrow, small]) query.addEventListener('change', () => display.configure({ pitch: pitch() }));
 
 document.querySelector('#version')!.textContent = `V${version}`;
@@ -28,6 +28,8 @@ document.querySelector('#effect-list')!.append(
       variant: 'ghost',
       enter: name,
       delay: i * 90,
+      // the press wave would run over the effect being shown
+      ripple: false,
       onClick: () => void display.animate(row, name, { duration: 900 }),
     });
     const item = document.createElement('li');
@@ -37,7 +39,7 @@ document.querySelector('#effect-list')!.append(
 );
 
 const field = document.querySelector('bowled-anim')!;
-const programs = ['caustics', 'ripples', 'blobs', 'spectrum', 'stars'];
+const programs = ['caustics', 'smoke', 'water', 'blobs'];
 const choices = programs.map((name) =>
   ui.button(name, {
     variant: 'ghost',

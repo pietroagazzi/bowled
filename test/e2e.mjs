@@ -602,6 +602,22 @@ await test(
 );
 
 await test(
+  'ripple: an element can opt out',
+  async (page) => {
+    await page.evaluate(() => {
+      window.waves = [];
+      bowled.ripple = (_x, _y, el) => waves.push(el.id);
+    });
+    for (const id of ['#off', '#on']) {
+      await press(page, id);
+      await page.mouse.up();
+    }
+    assert.deepEqual(await page.evaluate(() => waves), ['on']);
+  },
+  { html: '<button id="off" data-bowled-ripple="off">Off</button><button id="on">On</button>' },
+);
+
+await test(
   'details: content is painted only while open',
   async (page) => {
     // measured while open: a closed details gives no reliable box

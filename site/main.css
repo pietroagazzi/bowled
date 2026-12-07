@@ -5,6 +5,18 @@ html {
   scroll-behavior: smooth;
 }
 
+/* the native DOM must not flash before the script takes over; it still shows up if the script never runs */
+body:not(.bowled-on) {
+  visibility: hidden;
+  animation: reveal 0s 4s forwards;
+}
+
+@keyframes reveal {
+  to {
+    visibility: visible;
+  }
+}
+
 body {
   --pad: calc(var(--bowled-px) * 19);
 }
@@ -47,13 +59,6 @@ h2 {
   position: relative;
   padding-top: calc(var(--pad) / 2);
   padding-bottom: var(--pad);
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: calc(var(--bowled-px) * 4);
 }
 
 .knot {
@@ -139,9 +144,9 @@ h2 {
   align-items: start;
 }
 
-/* the code sample needs 44 characters in a row, more than half a screen holds */
+/* the code sample needs 53 characters in a row, more than half a screen holds */
 #start {
-  grid-template-columns: minmax(0, calc(var(--bowled-px) * 280));
+  grid-template-columns: minmax(0, calc(var(--bowled-px) * 340));
 }
 
 .bowled-on .effects {
@@ -200,10 +205,13 @@ h2 {
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-right: var(--bowled-px);
 }
 
+/* neighbouring cells overlap by one pixel, so that they share a border */
 .cell {
   --bowled-border: var(--bowled-line);
+  margin: 0 calc(var(--bowled-px) * -1) calc(var(--bowled-px) * -1) 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -246,7 +254,8 @@ h2 {
 
 /* a wrapped line loses the indentation that makes code readable */
 .code pre {
-  margin: 0;
+  /* the scrollbar is native, so it would cover the border of the figure */
+  margin: 0 var(--bowled-px) var(--bowled-px);
   padding: calc(var(--bowled-px) * 6);
   overflow-x: auto;
   color: #fff;
@@ -269,7 +278,7 @@ footer img {
 }
 
 .install {
-  font-size: calc(var(--bowled-px) * 32);
+  font-size: calc(var(--bowled-px) * 16);
   font-weight: 700;
   line-height: 1.25;
 }
@@ -304,7 +313,7 @@ footer img {
   }
 
   .install {
-    font-size: calc(var(--bowled-px) * 24);
+    font-size: calc(var(--bowled-px) * 8);
   }
 }
 
@@ -313,7 +322,6 @@ footer img {
     --pad: calc(var(--bowled-px) * 6);
   }
 
-  .tags span:not(:first-child),
   .long {
     display: none;
   }
@@ -335,7 +343,7 @@ footer img {
     font-size: calc(var(--bowled-px) * 24);
   }
 
-  /* bold takes a seventh column per glyph, which is what breaks "LIGHTS ON." in two */
+  /* bold takes a seventh column per glyph, which breaks the longer headings */
   h2 {
     font-size: calc(var(--bowled-px) * 16);
     font-weight: 400;
@@ -343,7 +351,6 @@ footer img {
 
   /* the package name is 20 characters, which only fit a phone without the bold column */
   .install {
-    font-size: calc(var(--bowled-px) * 8);
     font-weight: 400;
   }
 
@@ -381,7 +388,7 @@ footer img {
     width: 100%;
   }
 
-  .programs > :last-child,
+  .programs > :last-child:nth-child(odd),
   .cell .bowled-row > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }

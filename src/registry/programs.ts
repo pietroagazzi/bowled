@@ -14,6 +14,7 @@ export type ProgramName =
   | 'twinkle'
   | 'pulse'
   | 'fluid'
+  | 'smoke'
   | 'water'
   | 'sphere'
   | 'rain'

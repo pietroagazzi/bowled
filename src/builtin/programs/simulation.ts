@@ -60,73 +60,185 @@ const INK_LUT = Uint8Array.from({ length: 512 }, (_, i) => {
   return 255 * (1 - Math.exp(-k * k * 2.6));
 });
 
-/** Ink in an incompressible fluid: stir it, press to pour more. */
-export const fluid: ProgramFactory = (w, h) => {
-  // velocity lives on a grid twice as coarse as the ink: it is smooth, and the pressure solve is the costly part.
-  // A ring of ghost cells around it holds the walls; rounding up keeps odd sizes off that ring.
-  const W = ((w + 1) >> 1) + 2,
-    H = ((h + 1) >> 1) + 2,
-    N = W * H,
-    stroke = new Stroke(),
-    out = new Uint8Array(w * h);
-  let u = new Float32Array(N),
-    v = new Float32Array(N),
-    u0 = new Float32Array(N),
-    v0 = new Float32Array(N);
-  let ink = new Float32Array(w * h),
-    ink0 = new Float32Array(w * h);
-  const p = new Float32Array(N),
-    div = new Float32Array(N),
-    curl = new Float32Array(N);
-  const sample = (f: Float32Array, stride: number, x: number, y: number, mx: number, my: number): number => {
-    x = x < 0 ? 0 : x > mx ? mx : x;
-    y = y < 0 ? 0 : y > my ? my : y;
-    const X = x | 0,
-      Y = y | 0,
-      fx = x - X,
-      fy = y - Y,
-      o = Y * stride + X,
-      r = X < mx ? 1 : 0,
-      d = Y < my ? stride : 0;
-    const top = f[o] + (f[o + r] - f[o]) * fx,
-      low = f[o + d] + (f[o + d + r] - f[o + d]) * fx;
-    return top + (low - top) * fy;
-  };
-  const pour = (x: number, y: number, r: number, amount: number, fx: number, fy: number) =>
-    brush(x, y, r, w, h, (X, Y, k) => {
-      const o = ((Y >> 1) + 1) * W + (X >> 1) + 1;
-      ink[Y * w + X] = Math.min(1.7, ink[Y * w + X] + amount * k);
-      u[o] += fx * k;
-      v[o] += fy * k;
+type Pour = (x: number, y: number, r: number, amount: number, fx: number, fy: number) => void;
+
+interface Flow {
+  /** What keeps the fluid alive when nobody touches it, once per step. */
+  feed(t: number, w: number, h: number, pour: Pour): void;
+  /** Upward pull of the ink on the velocity, per step. */
+  lift: number;
+  /** Ink left after a step. */
+  keep: number;
+}
+
+/** Ink carried by an incompressible fluid: stir it, press to pour more. */
+const flow =
+  ({ feed, lift, keep }: Flow): ProgramFactory =>
+  (w, h) => {
+    // velocity lives on a grid twice as coarse as the ink: it is smooth, and the pressure solve is the costly part.
+    // A ring of ghost cells around it holds the walls; rounding up keeps odd sizes off that ring.
+    const W = ((w + 1) >> 1) + 2,
+      H = ((h + 1) >> 1) + 2,
+      N = W * H,
+      stroke = new Stroke(),
+      out = new Uint8Array(w * h);
+    let u = new Float32Array(N),
+      v = new Float32Array(N),
+      u0 = new Float32Array(N),
+      v0 = new Float32Array(N);
+    let ink = new Float32Array(w * h),
+      ink0 = new Float32Array(w * h);
+    const p = new Float32Array(N),
+      div = new Float32Array(N),
+      curl = new Float32Array(N);
+    const sample = (f: Float32Array, stride: number, x: number, y: number, mx: number, my: number): number => {
+      x = x < 0 ? 0 : x > mx ? mx : x;
+      y = y < 0 ? 0 : y > my ? my : y;
+      const X = x | 0,
+        Y = y | 0,
+        fx = x - X,
+        fy = y - Y,
+        o = Y * stride + X,
+        r = X < mx ? 1 : 0,
+        d = Y < my ? stride : 0;
+      const top = f[o] + (f[o + r] - f[o]) * fx,
+        low = f[o + d] + (f[o + d + r] - f[o + d]) * fx;
+      return top + (low - top) * fy;
+    };
+    const pour: Pour = (x, y, r, amount, fx, fy) =>
+      brush(x, y, r, w, h, (X, Y, k) => {
+        const o = ((Y >> 1) + 1) * W + (X >> 1) + 1;
+        ink[Y * w + X] = Math.min(1.7, ink[Y * w + X] + amount * k);
+        u[o] += fx * k;
+        v[o] += fy * k;
+      });
+    /**
+     * Fills the ghost ring. `nx`, `ny`: sign of the copy across vertical and horizontal walls.
+     * Velocity flips its normal part, so nothing crosses a wall; pressure is copied, so it pushes along it.
+     */
+    const edges = (f: Float32Array, nx: number, ny: number) => {
+      for (let y = 1; y < H - 1; y++) {
+        f[y * W] = nx * f[y * W + 1];
+        f[y * W + W - 1] = nx * f[y * W + W - 2];
+      }
+      for (let x = 1; x < W - 1; x++) {
+        f[x] = ny * f[W + x];
+        f[N - W + x] = ny * f[N - 2 * W + x];
+      }
+      f[0] = (f[1] + f[W]) * 0.5;
+      f[W - 1] = (f[W - 2] + f[2 * W - 1]) * 0.5;
+      f[N - W] = (f[N - 2 * W] + f[N - W + 1]) * 0.5;
+      f[N - 1] = (f[N - W - 1] + f[N - 2]) * 0.5;
+    };
+    const walls = () => {
+      edges(u, -1, 1);
+      edges(v, 1, -1);
+    };
+    // the walls sit half a cell outside the outermost interior cells
+    const lo = 0.5,
+      hx = W - 1.5,
+      hy = H - 1.5;
+    const run = stepper(60, 2, (t) => {
+      feed(t, w, h, pour);
+      if (lift)
+        for (let y = 1; y < H - 1; y++)
+          for (let x = 1, o = y * W + 1; x < W - 1; x++, o++) v[o] -= lift * ink[(y - 1) * 2 * w + (x - 1) * 2];
+      walls();
+      // curl, and a nudge towards it: coarse grids smear the small eddies
+      for (let y = 1; y < H - 1; y++)
+        for (let x = 1, o = y * W + 1; x < W - 1; x++, o++) curl[o] = v[o + 1] - v[o - 1] - u[o + W] + u[o - W];
+      for (let y = 2; y < H - 2; y++)
+        for (let x = 2, o = y * W + 2; x < W - 2; x++, o++) {
+          const gx = Math.abs(curl[o + 1]) - Math.abs(curl[o - 1]),
+            gy = Math.abs(curl[o + W]) - Math.abs(curl[o - W]),
+            k = (0.055 * curl[o]) / (Math.abs(gx) + Math.abs(gy) + 1e-4);
+          u[o] += gy * k;
+          v[o] -= gx * k;
+        }
+      walls();
+      for (let y = 1; y < H - 1; y++)
+        for (let x = 1, o = y * W + 1; x < W - 1; x++, o++) {
+          let X = x - u[o],
+            Y = y - v[o];
+          X = X < lo ? lo : X > hx ? hx : X;
+          Y = Y < lo ? lo : Y > hy ? hy : Y;
+          u0[o] = sample(u, W, X, Y, W - 1, H - 1) * 0.997;
+          v0[o] = sample(v, W, X, Y, W - 1, H - 1) * 0.997;
+        }
+      [u, u0, v, v0] = [u0, u, v0, v];
+      walls();
+      for (let y = 1; y < H - 1; y++)
+        for (let x = 1, o = y * W + 1; x < W - 1; x++, o++) div[o] = (u[o + 1] - u[o - 1] + v[o + W] - v[o - W]) * 0.5;
+      // the last pressure is a good first guess, so a few over-relaxed sweeps are enough
+      const relax = (o: number) => {
+        p[o] += ((p[o - 1] + p[o + 1] + p[o - W] + p[o + W] - div[o]) * 0.25 - p[o]) * 1.5;
+      };
+      for (let n = 0; n < 8; n++) {
+        edges(p, 1, 1);
+        // Each cell waits for the one before it, so a single row is a chain of dependent sums. Two rows
+        // go together instead, the lower one a cell behind: it sees the new value above it and the upper
+        // one still sees the old value below, exactly as row after row, while the two chains overlap.
+        let y = 1;
+        for (; y + 1 < H - 1; y += 2) {
+          const top = y * W,
+            low = top + W;
+          relax(top + 1);
+          for (let x = 2; x < W - 1; x++) {
+            relax(top + x);
+            relax(low + x - 1);
+          }
+          relax(low + W - 2);
+        }
+        for (; y < H - 1; y++) for (let x = 1; x < W - 1; x++) relax(y * W + x);
+      }
+      edges(p, 1, 1);
+      for (let y = 1; y < H - 1; y++)
+        for (let x = 1, o = y * W + 1; x < W - 1; x++, o++) {
+          u[o] -= (p[o + 1] - p[o - 1]) * 0.5;
+          v[o] -= (p[o + W] - p[o - W]) * 0.5;
+        }
+      walls();
+      // Ink pixel x is centred at x / 2 + 0.75 on the velocity grid, so both walls are the same distance
+      // away. That point is always inside the grid and falls a quarter or three quarters of the way
+      // between two velocity cells: the same interpolation as `sample`, without its clamping.
+      for (let y = 0, i = 0; y < h; y++) {
+        const fy = y & 1 ? 0.25 : 0.75,
+          row = ((y + 1) >> 1) * W;
+        for (let x = 0; x < w; x++, i++) {
+          const fx = x & 1 ? 0.25 : 0.75,
+            o = row + ((x + 1) >> 1),
+            d = o + W;
+          let top = u[o] + (u[o + 1] - u[o]) * fx,
+            low = u[d] + (u[d + 1] - u[d]) * fx;
+          const ux = (top + (low - top) * fy) * 2;
+          top = v[o] + (v[o + 1] - v[o]) * fx;
+          low = v[d] + (v[d + 1] - v[d]) * fx;
+          const vy = (top + (low - top) * fy) * 2;
+          ink0[i] = sample(ink, w, x - ux, y - vy, w - 1, h - 1) * keep;
+        }
+      }
+      [ink, ink0] = [ink0, ink];
     });
-  /**
-   * Fills the ghost ring. `nx`, `ny`: sign of the copy across vertical and horizontal walls.
-   * Velocity flips its normal part, so nothing crosses a wall; pressure is copied, so it pushes along it.
-   */
-  const edges = (f: Float32Array, nx: number, ny: number) => {
-    for (let y = 1; y < H - 1; y++) {
-      f[y * W] = nx * f[y * W + 1];
-      f[y * W + W - 1] = nx * f[y * W + W - 2];
-    }
-    for (let x = 1; x < W - 1; x++) {
-      f[x] = ny * f[W + x];
-      f[N - W + x] = ny * f[N - 2 * W + x];
-    }
-    f[0] = (f[1] + f[W]) * 0.5;
-    f[W - 1] = (f[W - 2] + f[2 * W - 1]) * 0.5;
-    f[N - W] = (f[N - 2 * W] + f[N - W + 1]) * 0.5;
-    f[N - 1] = (f[N - W - 1] + f[N - 2]) * 0.5;
+    const lutScale = 511 / 1.2;
+    return (s, t, _ink, pt) => {
+      const cap = (n: number) => Math.max(-0.9, Math.min(0.9, n));
+      stroke.draw(pt, pt.inside, (x, y, dx, dy) =>
+        pour(x, y, pt.held ? 7 : 5, pt.held ? 0.35 : 0.1, cap(dx * 0.3), cap(dy * 0.3)),
+      );
+      run(t);
+      for (let i = 0; i < out.length; i++) {
+        const k = ink[i];
+        out[i] = k <= 0 ? 0 : k >= 1.2 ? 255 : INK_LUT[(k * lutScale) | 0];
+      }
+      s.blit(0, 0, w, h, out);
+    };
   };
-  const walls = () => {
-    edges(u, -1, 1);
-    edges(v, 1, -1);
-  };
-  // the walls sit half a cell outside the outermost interior cells
-  const lo = 0.5,
-    hx = W - 1.5,
-    hy = H - 1.5;
-  const run = stepper(60, 2, (t) => {
-    // two jets keep it alive on its own
+
+/** Two wandering jets of ink. */
+export const fluid = flow({
+  lift: 0,
+  keep: 0.9975,
+  feed(t, w, h, pour) {
     for (let k = 0; k < 2; k++) {
       const a = t * (k ? -0.00043 : 0.00037) + k * 2.4,
         x = w * (0.5 + 0.34 * Math.cos(a)),
@@ -134,96 +246,20 @@ export const fluid: ProgramFactory = (w, h) => {
         b = a * 2.9 + 1.5 * Math.sin(t * 0.0011 + k);
       pour(x, y, 4, 0.42, Math.cos(b) * 0.34, Math.sin(b) * 0.34);
     }
-    walls();
-    // curl, and a nudge towards it: coarse grids smear the small eddies
-    for (let y = 1; y < H - 1; y++)
-      for (let x = 1, o = y * W + 1; x < W - 1; x++, o++) curl[o] = v[o + 1] - v[o - 1] - u[o + W] + u[o - W];
-    for (let y = 2; y < H - 2; y++)
-      for (let x = 2, o = y * W + 2; x < W - 2; x++, o++) {
-        const gx = Math.abs(curl[o + 1]) - Math.abs(curl[o - 1]),
-          gy = Math.abs(curl[o + W]) - Math.abs(curl[o - W]),
-          k = (0.055 * curl[o]) / (Math.abs(gx) + Math.abs(gy) + 1e-4);
-        u[o] += gy * k;
-        v[o] -= gx * k;
-      }
-    walls();
-    for (let y = 1; y < H - 1; y++)
-      for (let x = 1, o = y * W + 1; x < W - 1; x++, o++) {
-        let X = x - u[o],
-          Y = y - v[o];
-        X = X < lo ? lo : X > hx ? hx : X;
-        Y = Y < lo ? lo : Y > hy ? hy : Y;
-        u0[o] = sample(u, W, X, Y, W - 1, H - 1) * 0.997;
-        v0[o] = sample(v, W, X, Y, W - 1, H - 1) * 0.997;
-      }
-    [u, u0, v, v0] = [u0, u, v0, v];
-    walls();
-    for (let y = 1; y < H - 1; y++)
-      for (let x = 1, o = y * W + 1; x < W - 1; x++, o++) div[o] = (u[o + 1] - u[o - 1] + v[o + W] - v[o - W]) * 0.5;
-    // the last pressure is a good first guess, so a few over-relaxed sweeps are enough
-    const relax = (o: number) => {
-      p[o] += ((p[o - 1] + p[o + 1] + p[o - W] + p[o + W] - div[o]) * 0.25 - p[o]) * 1.5;
-    };
-    for (let n = 0; n < 8; n++) {
-      edges(p, 1, 1);
-      // Each cell waits for the one before it, so a single row is a chain of dependent sums. Two rows
-      // go together instead, the lower one a cell behind: it sees the new value above it and the upper
-      // one still sees the old value below, exactly as row after row, while the two chains overlap.
-      let y = 1;
-      for (; y + 1 < H - 1; y += 2) {
-        const top = y * W,
-          low = top + W;
-        relax(top + 1);
-        for (let x = 2; x < W - 1; x++) {
-          relax(top + x);
-          relax(low + x - 1);
-        }
-        relax(low + W - 2);
-      }
-      for (; y < H - 1; y++) for (let x = 1; x < W - 1; x++) relax(y * W + x);
-    }
-    edges(p, 1, 1);
-    for (let y = 1; y < H - 1; y++)
-      for (let x = 1, o = y * W + 1; x < W - 1; x++, o++) {
-        u[o] -= (p[o + 1] - p[o - 1]) * 0.5;
-        v[o] -= (p[o + W] - p[o - W]) * 0.5;
-      }
-    walls();
-    // Ink pixel x is centred at x / 2 + 0.75 on the velocity grid, so both walls are the same distance
-    // away. That point is always inside the grid and falls a quarter or three quarters of the way
-    // between two velocity cells: the same interpolation as `sample`, without its clamping.
-    for (let y = 0, i = 0; y < h; y++) {
-      const fy = y & 1 ? 0.25 : 0.75,
-        row = ((y + 1) >> 1) * W;
-      for (let x = 0; x < w; x++, i++) {
-        const fx = x & 1 ? 0.25 : 0.75,
-          o = row + ((x + 1) >> 1),
-          d = o + W;
-        let top = u[o] + (u[o + 1] - u[o]) * fx,
-          low = u[d] + (u[d + 1] - u[d]) * fx;
-        const ux = (top + (low - top) * fy) * 2;
-        top = v[o] + (v[o + 1] - v[o]) * fx;
-        low = v[d] + (v[d + 1] - v[d]) * fx;
-        const vy = (top + (low - top) * fy) * 2;
-        ink0[i] = sample(ink, w, x - ux, y - vy, w - 1, h - 1) * 0.9975;
-      }
-    }
-    [ink, ink0] = [ink0, ink];
-  });
-  const lutScale = 511 / 1.2;
-  return (s, t, _ink, pt) => {
-    const cap = (n: number) => Math.max(-0.9, Math.min(0.9, n));
-    stroke.draw(pt, pt.inside, (x, y, dx, dy) =>
-      pour(x, y, pt.held ? 7 : 5, pt.held ? 0.35 : 0.1, cap(dx * 0.3), cap(dy * 0.3)),
-    );
-    run(t);
-    for (let i = 0; i < out.length; i++) {
-      const k = ink[i];
-      out[i] = k <= 0 ? 0 : k >= 1.2 ? 255 : INK_LUT[(k * lutScale) | 0];
-    }
-    s.blit(0, 0, w, h, out);
-  };
-};
+  },
+});
+
+/** A plume rising from below, curling as it thins out. */
+export const smoke = flow({
+  lift: 0.006,
+  keep: 0.996,
+  feed(t, w, h, pour) {
+    const r = Math.max(3, w * 0.05),
+      x = w * (0.5 + 0.08 * Math.sin(t * 0.0006)),
+      sway = 0.22 * Math.sin(t * 0.0031) + 0.14 * Math.sin(t * 0.0073);
+    pour(x, h - 1 - r, r, 0.2, sway, -0.4);
+  },
+});
 
 /** Shallow water over a tiled floor: waves bend the tiles and gather the light. */
 export const water: ProgramFactory = (w, h) => {

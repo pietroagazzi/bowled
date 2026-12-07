@@ -53,7 +53,7 @@ export class BowledDisplay {
   private shown = new Uint8Array(0);
   /** 32-bit views of `shown` and the surface, rebuilt only when either buffer is reallocated. */
   private words: [Uint32Array, Uint32Array] | null = null;
-  private look: Look = { dot: 0.9, glow: 0, off: 0, lamp: [0, 0, 1, 1] };
+  private look: Look = { dot: 0.9, shape: 'square', glow: 0, off: 0, lamp: [0, 0, 1, 1] };
   private lamp = { x: NaN, y: NaN, tx: NaN, ty: NaN, on: 0 };
   private needsLayout = true;
   private needsPaint = true;
@@ -83,6 +83,7 @@ export class BowledDisplay {
     this.o = {
       pitch: 1,
       dot: 0.9,
+      shape: 'square',
       glow: 0,
       persistence: 35,
       boot: 'iris',
@@ -340,7 +341,7 @@ export class BowledDisplay {
       'pointerdown',
       (e) => {
         const t = this.o.ripple && (e.target as Element).closest?.(PRESSABLE);
-        if (t) this.ripple(e.clientX, e.clientY, t);
+        if (t && t.getAttribute('data-bowled-ripple') !== 'off') this.ripple(e.clientX, e.clientY, t);
       },
       passive,
     );
@@ -450,11 +451,11 @@ export class BowledDisplay {
       const cs = getComputedStyle(this.root);
       this.scene.ink = parseInk(cs.color);
       this.scene.bright = parseInk(cs.getPropertyValue('--bowled-bright'), this.scene.ink);
-      const { dot, glow } = this.o,
+      const { dot, shape, glow } = this.o,
         off = (parseInk(cs.getPropertyValue('--bowled-off') || '#0e0e0e') & 255) / 255,
         l = this.look;
-      if (dot !== l.dot || glow !== l.glow || off !== l.off) {
-        Object.assign(l, { dot, glow, off });
+      if (dot !== l.dot || shape !== l.shape || glow !== l.glow || off !== l.off) {
+        Object.assign(l, { dot, shape, glow, off });
         this.needsDraw = true;
       }
       if (this.page) this.follow();

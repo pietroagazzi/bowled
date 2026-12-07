@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bowled - every pixel a square of light</title>
-    <meta name="description" content="Bowled renders HTML as a black-and-white OLED panel of square pixels." />
+    <title>Bowled - every pixel a dot of light</title>
+    <meta name="description" content="Bowled renders HTML as a black-and-white OLED panel of round pixels." />
     <link rel="icon" href="bowled.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="main.css" />
     <script type="module" src="main.js"></script>
@@ -26,11 +26,6 @@
 
     <main>
       <section class="hero">
-        <p class="tags bowled-dim">
-          <span>MODE // OLED</span>
-          <span>PALETTE // BLACK + WHITE</span>
-          <span>PIXEL // SQUARE</span>
-        </p>
         <bowled-model
           class="knot"
           mesh="knot"
@@ -41,11 +36,9 @@
         ></bowled-model>
         <h1 data-bowled-enter="glitch">BOWLED</h1>
         <div class="pitch">
-          <p class="claim bowled-bright">
-            ALL DOM UNDERNEATH.<br />EVERY PIXEL A <br class="narrow" />SQUARE OF LIGHT.
-          </p>
+          <p class="claim bowled-bright">ALL DOM UNDERNEATH.<br />EVERY PIXEL A <br class="narrow" />DOT OF LIGHT.</p>
           <p class="long">
-            Bowled renders HTML as a black-and-white OLED panel of square pixels. Text selection, forms, keyboard
+            Bowled renders HTML as a black-and-white OLED panel of round pixels. Text selection, forms, keyboard
             navigation and screen readers keep working.
           </p>
           <p class="short">HTML drawn as an OLED panel. Selection, forms and screen readers intact.</p>
@@ -59,7 +52,7 @@
       <div class="dither" aria-hidden="true"></div>
       <div class="ticker" aria-hidden="true">
         <bowled-marquee speed="40">
-          DOM FIRST ■ SQUARE PIXELS ■ NO HUE ■ ZERO DEPENDENCIES ■ BITMAP FONT ■ MIT ■
+          DOM FIRST ■ ROUND PIXELS ■ NO HUE ■ ZERO DEPENDENCIES ■ BITMAP FONT ■ MIT ■
         </bowled-marquee>
       </div>
 
@@ -84,8 +77,8 @@
 
       <section id="effects" class="split">
         <div>
-          <p class="bowled-dim">// PRESS TO REPLAY</p>
-          <h2>HIT THE<br />SCREEN HARD.</h2>
+          <h2>REVEAL<br />EFFECTS</h2>
+          <p class="bowled-dim">Press an effect to replay it.</p>
           <ol id="effect-list" class="effects"></ol>
         </div>
         <div class="field">
@@ -98,7 +91,7 @@
 
       <section id="elements">
         <div class="head">
-          <h2>REAL CONTROLS.<br />LIT LIKE GLASS.</h2>
+          <h2>NATIVE HTML<br />CONTROLS</h2>
           <p>
             No hue. Hierarchy is light: bright for what matters, dim for the rest. Disabled and invalid read by the
             shape of the border.
@@ -141,8 +134,7 @@
 
       <section id="start" class="split">
         <div>
-          <p class="bowled-dim">// QUICK START</p>
-          <h2>FOUR LINES.<br />LIGHTS ON.</h2>
+          <h2>QUICK START</h2>
           <p>
             Write regular HTML or use the typed <strong>ui</strong> factories. Pass a selector to render a single
             container.
@@ -163,7 +155,7 @@ document.body.append(
     </main>
 
     <footer>
-      <p class="bowled-row"><img src="bowled.svg" alt="Bowled logo" /> // INSTALL</p>
+      <p class="bowled-row"><img src="bowled.svg" alt="Bowled logo" /> INSTALL</p>
       <p class="install">pnpm add @agazzipietro/bowled</p>
       <hr />
       <p class="credits">

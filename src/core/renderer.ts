@@ -1,6 +1,7 @@
 export interface Look {
   /** Pixel side as a fraction of the pitch. */
   dot: number;
+  shape: 'square' | 'round';
   /** Bloom strength, 0 = none. */
   glow: number;
   /** Light of unlit pixels, 0-1. */
@@ -24,14 +25,14 @@ void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}`
 
 const FRAG = `#version 300 es
 precision highp float;
-uniform sampler2D u;uniform vec2 g;uniform float p,d,b,o;uniform vec4 m;out vec4 c;
+uniform sampler2D u;uniform vec2 g;uniform float p,d,b,o,roundDot;uniform vec4 m;out vec4 c;
 void main(){
   vec2 f=vec2(gl_FragCoord.x,g.y*p-gl_FragCoord.y),k=floor(f/p);
   float t=texelFetch(u,ivec2(k),0).r;
   float r=.5*p*d;
   // coverage per axis: fractional edges stay even, and square corners stay square
   vec2 e=clamp(r-abs(f-(k+.5)*p)+.5,0.,1.);
-  float a=e.x*e.y;
+  float a=mix(e.x*e.y,clamp(r-length(f-(k+.5)*p)+.5,0.,1.),roundDot);
   // the lamp lights whole pixels, so even its edge is made of pixels
   float l=length(k+.5-m.xy)/m.z,s=m.w<1.?exp(-l*l):0.,n=mix(m.w,1.,s);
   float q=max(t,o*(m.w<1.?1.+1.6*s:1.));
@@ -91,7 +92,9 @@ class WebGLRenderer implements Renderer {
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost())
       throw new Error(gl.getProgramInfoLog(prog) || 'shader link failed');
     gl.useProgram(prog);
-    this.uni = Object.fromEntries(['g', 'p', 'd', 'b', 'o', 'm'].map((n) => [n, gl.getUniformLocation(prog, n)]));
+    this.uni = Object.fromEntries(
+      ['g', 'p', 'd', 'b', 'o', 'm', 'roundDot'].map((n) => [n, gl.getUniformLocation(prog, n)]),
+    );
     gl.bindVertexArray(gl.createVertexArray());
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   }
@@ -136,6 +139,7 @@ class WebGLRenderer implements Renderer {
       this.mipDirty = false;
     }
     gl.uniform1f(u.d, look.dot);
+    gl.uniform1f(u.roundDot, look.shape === 'round' ? 1 : 0);
     gl.uniform1f(u.b, look.glow);
     gl.uniform1f(u.o, look.off);
     gl.uniform4fv(u.m, look.lamp);
@@ -195,12 +199,16 @@ class Canvas2DRenderer implements Renderer {
   draw(pixels: Uint8Array, y0: number, y1: number, look: Look): void {
     const { ctx, low, pitch: p } = this,
       { width: w, height: h } = this.canvas;
-    const key = `${p}/${look.dot}`;
+    const key = `${p}/${look.dot}/${look.shape}`;
     if (key !== this.maskKey) {
       const tile = Object.assign(document.createElement('canvas'), { width: p, height: p });
       const t = tile.getContext('2d')!;
       const side = p * look.dot;
-      t.fillRect((p - side) / 2, (p - side) / 2, side, side);
+      if (look.shape === 'round') {
+        t.beginPath();
+        t.arc(p / 2, p / 2, side / 2, 0, 2 * Math.PI);
+        t.fill();
+      } else t.fillRect((p - side) / 2, (p - side) / 2, side, side);
       this.mask = ctx.createPattern(tile, 'repeat');
       this.maskKey = key;
     }

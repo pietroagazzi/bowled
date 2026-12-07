@@ -21,7 +21,7 @@ export interface Common {
   busy?: boolean;
   /** Leaves this subtree to the browser instead of painting it on the lattice. */
   ignore?: boolean;
-  /** Enables the press ripple on non-button elements. */
+  /** The press ripple: `true` adds it to non-button elements, `false` removes it from buttons. */
   ripple?: boolean;
   /** Full light instead of text's half-light. */
   bright?: boolean;
@@ -50,7 +50,7 @@ export function h<K extends keyof Tags>(
   if (c.duration !== undefined) el.dataset.bowledDuration = String(c.duration);
   if (c.busy) el.setAttribute('aria-busy', 'true');
   if (c.ignore) el.setAttribute('data-bowled-ignore', '');
-  if (c.ripple) el.setAttribute('data-bowled-ripple', '');
+  if (c.ripple !== undefined) el.setAttribute('data-bowled-ripple', c.ripple ? '' : 'off');
   if (c.onClick) (el as HTMLElement).addEventListener('click', c.onClick);
   for (const map of [c.attrs, a])
     if (map)
