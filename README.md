@@ -61,8 +61,9 @@ pre-commit install
 
 At commit time, the hooks format staged files, lint Markdown with rumdl, check
 TypeScript and run the unit tests. Stage formatting changes and retry. Before a
-push, the hooks run `check` and the scroll benchmark. GitHub Actions runs the
-same checks using Playwright Chromium for the benchmark.
+push, the hooks run `check` and the scroll benchmark. GitHub Actions runs
+`check` and the full browser suite, benchmark included, using Playwright
+Chromium.
 
 The benchmark checks median rebuild time below 30 ms and median paint and
 present time below 10 ms. To run it with the same browser as CI:
