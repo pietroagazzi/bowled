@@ -13,6 +13,8 @@
     "canvas",
     "bitmap-font"
   ],
+  "homepage": "https://pietroagazzi.github.io/bowled/",
+  "bugs": "https://github.com/pietroagazzi/bowled/issues",
   "license": "MIT",
   "author": "Pietro Agazzi",
   "repository": {
