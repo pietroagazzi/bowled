@@ -19,8 +19,7 @@ export interface ModelProps extends Sized {
   spin?: number;
   zoom?: number;
   static?: boolean;
-  /** Zoomed, grows past its box over the rest of the display. */
-  bleed?: boolean;
+  maxZoom?: number;
 }
 
 /** An object to hold: the name of a surface, or a mesh of your own. */
@@ -31,7 +30,7 @@ export const model = (mesh: MeshName | Mesh, p: ModelProps = {}): Tags['bowled-m
     spin: p.spin,
     zoom: p.zoom,
     static: p.static,
-    bleed: p.bleed,
+    'max-zoom': p.maxZoom,
     ...sized(p),
   });
 

@@ -27,12 +27,12 @@ export interface PickDetail {
  * an object to hold. The point you grab stays under the pointer; let go and it keeps turning;
  * a tap sends a shock through the surface (and a `bowled:pick` event); pinch, or + and -, to
  * zoom; arrows to turn; double click, or Home, to put it back. `static` makes it a picture.
- * With `bleed` the box only sets the size at rest: zoomed, the object grows over the rest of the
- * display, up to covering it, and is painted above it while it spills. Pointers still have to
- * start on the box.
+ * The box only sets the size at rest: zoomed, the object grows over the rest of the display, up
+ * to covering it or to `max-zoom`, and is painted above it while it spills. Pointers still have
+ * to start on the box.
  */
 export class BowledModel extends BowledElement {
-  static override observedAttributes = ['mesh', 'shade', 'spin', 'zoom', 'static', 'bleed', 'cols', 'rows', 'label'];
+  static override observedAttributes = ['mesh', 'shade', 'spin', 'zoom', 'static', 'max-zoom', 'cols', 'rows', 'label'];
   protected override defaultCols = 80;
   protected override defaultRows = 80;
 
@@ -70,7 +70,7 @@ export class BowledModel extends BowledElement {
   private cKey = '';
   /** What the raster covers, in cells from the top left of the box. */
   private area = { x: 0, y: 0, w: 1, h: 1 };
-  private maxZoom = MAX_ZOOM;
+  private limit = MAX_ZOOM;
   private spilling = false;
   private solid: Uint8Array | undefined;
 
@@ -109,15 +109,15 @@ export class BowledModel extends BowledElement {
     this.setBool('static', v);
   }
 
-  get bleed(): boolean {
-    return this.hasAttribute('bleed');
+  get maxZoom(): number {
+    return this.num('max-zoom', this.limit);
   }
-  set bleed(v: boolean) {
-    this.setBool('bleed', v);
+  set maxZoom(v: number) {
+    this.setAttr('max-zoom', v);
   }
 
   get bowledBleed(): boolean {
-    return this.bleed && this.spilling;
+    return this.spilling;
   }
 
   /** A mesh of your own, instead of the `mesh` attribute: see `meshOf` and `voxels`. */
@@ -142,6 +142,7 @@ export class BowledModel extends BowledElement {
     if (name === 'mesh') this.reshape();
     if (name === 'label' || name === 'static') this.accessible();
     if (name === 'zoom') this.wanted = this.num('zoom', 1);
+    if (name === 'max-zoom') this.wanted = this.zoomed(this.wanted);
     this.repaint();
   }
 
@@ -560,7 +561,7 @@ export class BowledModel extends BowledElement {
     this.w = w;
     this.h = h;
     // enough for the radius to reach across the whole display from any place on it
-    this.maxZoom = this.bleed ? Math.max(MAX_ZOOM, Math.hypot(s.w, s.h) / (Math.min(w, h) * 0.43)) : MAX_ZOOM;
+    this.limit = Math.max(MAX_ZOOM, Math.hypot(s.w, s.h) / (Math.min(w, h) * 0.43));
     // a surface registered or replaced since the last frame
     if (this.built && this.shape() !== this.built) this.reshape();
     const moving = this.advance(now, dt, s.still);
@@ -568,10 +569,9 @@ export class BowledModel extends BowledElement {
       { verts: V, normals: N, screen: P, turned: T, raster: r } = this;
     const inkByte = ink & 255,
       cacheable = !this.from && !this.shocks.length && size === 1;
-    const bleed = this.bleed;
-    // where the box sits matters only when the object can leave it
+    // where the box sits matters: it decides how much of a spilling object is on the display
     const c = s.clip;
-    const place = bleed ? `${s.ox},${s.oy},${c.x0},${c.y0},${c.x1},${c.y1}` : '';
+    const place = `${s.ox},${s.oy},${c.x0},${c.y0},${c.x1},${c.y1}`;
     const key = cacheable ? `${w},${h},${shade},${inkByte},${this.scale},${this.turn},${this.lamp},${place}` : '';
     if (!moving && cacheable && this.cMesh === mesh && this.cKey === key) {
       const a = this.area,
@@ -602,25 +602,22 @@ export class BowledModel extends BowledElement {
       T[o] = m[0] * nx + m[1] * ny + m[2] * nz;
       T[o + 1] = m[3] * nx + m[4] * ny + m[5] * nz;
       T[o + 2] = m[6] * nx + m[7] * ny + m[8] * nz;
-      if (!bleed) continue;
       if (P[o] < x0) x0 = P[o];
       if (P[o] > x1) x1 = P[o];
       if (P[o + 1] < y0) y0 = P[o + 1];
       if (P[o + 1] > y1) y1 = P[o + 1];
     }
     const over = Math.max(-x0, -y0, x1 - w, y1 - h),
-      spilling = bleed && (this.spilling ? over > 0 : over > SLACK);
+      spilling = this.spilling ? over > 0 : over > SLACK;
     if (spilling !== this.spilling) {
       this.spilling = spilling;
       this.dispatchEvent(new CustomEvent('bowled:layout', { bubbles: true }));
     }
-    if (bleed) {
-      // only as much of the display as the object covers: all of it is up to a million dots
-      x0 = Math.max(Math.floor(x0 / STEP) * STEP, Math.min(0, c.x0 - s.ox));
-      y0 = Math.max(Math.floor(y0 / STEP) * STEP, Math.min(0, c.y0 - s.oy));
-      x1 = Math.min(x1 > w ? Math.ceil(x1 / STEP) * STEP : w, Math.max(w, c.x1 - s.ox));
-      y1 = Math.min(y1 > h ? Math.ceil(y1 / STEP) * STEP : h, Math.max(h, c.y1 - s.oy));
-    }
+    // only as much of the display as the object covers: all of it is up to a million dots
+    x0 = Math.max(Math.floor(x0 / STEP) * STEP, Math.min(0, c.x0 - s.ox));
+    y0 = Math.max(Math.floor(y0 / STEP) * STEP, Math.min(0, c.y0 - s.oy));
+    x1 = Math.min(x1 > w ? Math.ceil(x1 / STEP) * STEP : w, Math.max(w, c.x1 - s.ox));
+    y1 = Math.min(y1 > h ? Math.ceil(y1 / STEP) * STEP : h, Math.max(h, c.y1 - s.oy));
     const a = (this.area = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     r.resize(a.w, a.h, lines || shade === 'hatch' || a.w * a.h > 40000 ? 1 : 2);
     r.relight(shade, ...this.lamp);

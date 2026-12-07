@@ -32,11 +32,11 @@ Use regular HTML or the `ui` factories. Pass a selector such as
 
 ### 3D objects
 
-`<bowled-model>` fits its object in its own box. Add `bleed`
-(`ui.model('knot', { bleed: true })`) to let it grow past the box when zoomed,
-over the rest of the display and out of any scroll container, up to covering the
-screen. While it spills past its box it paints above everything but popovers.
-Drag and pinch still have to start on the box.
+`<bowled-model>` fits its object in its own box at rest. Zoomed, it grows past
+the box, over the rest of the display and out of any scroll container, up to
+covering the screen, and paints above everything but popovers. Use `max-zoom`
+(`ui.model('knot', { maxZoom: 3 })`) to cap how far it can grow. Drag and pinch
+still have to start on the box.
 
 ## Development
 

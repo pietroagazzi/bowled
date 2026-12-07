@@ -1181,7 +1181,7 @@ await test(
 );
 
 await test(
-  'model: with bleed a zoomed object leaves its box and its clipping ancestors, without it stays inside',
+  'model: a zoomed object leaves its box and its clipping ancestors, up to max-zoom',
   async (page) => {
     const beyond = () =>
       page.evaluate(() => {
@@ -1191,10 +1191,7 @@ await test(
     await page.waitForTimeout(900);
     await page.evaluate(() => (m.zoom = 3));
     await page.waitForTimeout(900);
-    assert.equal(await beyond(), 0, 'contained');
-    await page.evaluate(() => (m.bleed = true));
-    await page.waitForTimeout(500);
-    assert.ok((await beyond()) > 500, 'bleeds');
+    assert.ok((await beyond()) > 500, 'leaves its box');
     await page.evaluate(() => m.zoomBy(100));
     await page.waitForTimeout(900);
     // the far side is in shadow: any light at all is the object
@@ -1205,6 +1202,12 @@ await test(
     assert.equal(await beyond(), 0, 'back in its box');
     const below = await page.evaluate(() => lit({ left: 0, right: 100, top: 102, bottom: 200 }, 1).n);
     assert.equal(below, 0, 'clipped by its ancestor at rest');
+    await page.evaluate(() => {
+      m.maxZoom = 2;
+      m.zoomBy(100);
+    });
+    await page.waitForTimeout(900);
+    assert.equal(await page.evaluate(() => m.scale), 2, 'capped');
   },
   {
     html: `<div style="overflow:hidden;width:100px;height:100px">${MODEL.replace('label', 'static label')}</div>`,
