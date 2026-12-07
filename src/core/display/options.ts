@@ -8,7 +8,7 @@ export interface BowledOptions {
   pitch?: number;
   /** Pixel side as a fraction of the pitch, 0-1. Default 0.9. */
   dot?: number;
-  /** Bloom strength. Default 0.55; 0 disables it. */
+  /** Bloom strength. Default 0, which disables it. */
   glow?: number;
   /** Time constant of the pixel response in ms. Default 35; 0 = instant. */
   persistence?: number;

@@ -48,7 +48,7 @@ export class BowledDisplay {
   private shown = new Uint8Array(0);
   /** 32-bit views of `shown` and the surface, rebuilt only when either buffer is reallocated. */
   private words: [Uint32Array, Uint32Array] | null = null;
-  private look: Look = { dot: 0.9, glow: 0.55, off: 0, lamp: [0, 0, 1, 1] };
+  private look: Look = { dot: 0.9, glow: 0, off: 0, lamp: [0, 0, 1, 1] };
   private lamp = { x: NaN, y: NaN, tx: NaN, ty: NaN, on: 0 };
   private needsLayout = true;
   private needsPaint = true;
@@ -77,7 +77,7 @@ export class BowledDisplay {
     this.o = {
       pitch: 1,
       dot: 0.9,
-      glow: 0.55,
+      glow: 0,
       persistence: 35,
       boot: 'iris',
       bootDuration: 1100,
