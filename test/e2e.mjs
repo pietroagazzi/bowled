@@ -62,13 +62,15 @@ async function test(name, fn, { context = {}, options = {}, html = '' } = {}) {
         window.lit = (rect, min = 60) => {
           const s = bowled.surface,
             p = bowled.pitch;
+          // half cells go down, as in the library: Math.round would skip the first painted row
+          const cell = (v) => Math.floor(v / p + 0.5 - 1 / 1024);
           let x0 = 1e9,
             x1 = -1,
             y0 = 1e9,
             y1 = -1,
             n = 0;
-          for (let y = Math.max(0, Math.round(rect.top / p)); y < Math.min(s.h, Math.round(rect.bottom / p)); y++)
-            for (let x = Math.max(0, Math.round(rect.left / p)); x < Math.min(s.w, Math.round(rect.right / p)); x++) {
+          for (let y = Math.max(0, cell(rect.top)); y < Math.min(s.h, cell(rect.bottom)); y++)
+            for (let x = Math.max(0, cell(rect.left)); x < Math.min(s.w, cell(rect.right)); x++) {
               const c = s.buf[y * s.w + x];
               if (Math.max(c & 255, (c >> 8) & 255, (c >> 16) & 255) < min) continue;
               n++;
