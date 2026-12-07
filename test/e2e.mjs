@@ -1110,7 +1110,8 @@ await test(
       const b = await under(cx - dx0 + i * r.width * 0.05, cy - dy0 + i * r.height * 0.03);
       assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.02, `slipped at step ${i}`);
     }
-    await page.mouse.up();
+    // sent together: 70 ms without a move counts as putting the model down, and a slow runner takes longer
+    await Promise.all([page.mouse.move(cx - dx0 + r.width * 0.35, cy - dy0 + r.height * 0.21), page.mouse.up()]);
     const t0 = await page.evaluate(() => m.turn);
     await page.waitForTimeout(150);
     const t1 = await page.evaluate(() => m.turn);
