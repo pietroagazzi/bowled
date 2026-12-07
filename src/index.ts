@@ -1,5 +1,5 @@
 export { BowledDisplay, createBowled } from './core/display/display.ts';
-export type { BowledOptions, AnimateOptions, LightOptions } from './core/display/options.ts';
+export type { BowledOptions, BowledRuntimeOptions, AnimateOptions, LightOptions } from './core/display/options.ts';
 export {
   Surface,
   measure,

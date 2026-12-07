@@ -78,6 +78,7 @@ export const css =
   '& :where(.bowled-row){display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--u)*5)}' +
   '& :where(.bowled-stack){display:flex;flex-direction:column;gap:calc(var(--u)*5)}' +
   '& :where(.bowled-field){display:flex;align-items:center;gap:calc(var(--u)*4);&>span{min-width:0;overflow-wrap:anywhere}}' +
+  '@media screen and (forced-colors:none){' +
   '& :where(button,input,select,textarea,progress,meter){appearance:none;-webkit-appearance:none;box-sizing:border-box;margin:0;border:0;border-radius:0;background:none;font:inherit;letter-spacing:inherit;color:inherit}' +
   '& :where(button,.bowled-btn,input:is([type=submit],[type=reset],[type=button])){--tone:var(--bowled-ink);color:var(--tone);--bowled-border:var(--tone);--bowled-radius:2;display:inline-flex;align-items:center;justify-content:center;padding:calc(var(--u)*2) calc(var(--u)*6) calc(var(--u)*3) calc(var(--u)*7);text-align:center;text-decoration:none;cursor:pointer;user-select:none;-webkit-user-select:none;transition:--bowled-bg .14s,color .14s;&:where(:hover){--bowled-bg:color-mix(in srgb,var(--tone) 38%,#000);--bowled-shade:-.85;color:var(--bowled-bright)}}' +
   '& :where(button,.bowled-btn,input).bowled-bright{--tone:var(--bowled-bright)}' +
@@ -110,7 +111,7 @@ export const css =
   '& :where(summary){cursor:pointer;list-style:none;padding-left:calc(var(--u)*10)}' +
   '& summary::-webkit-details-marker{display:none}' +
   '& :where(fieldset){--bowled-radius:3;border:0;padding:calc(var(--u)*6);min-width:0}' +
-  '& :where([popover]){--bowled-bg:#000;--bowled-border:var(--bowled-ink);--bowled-radius:4;border:0;background:none;color:inherit;padding:calc(var(--u)*8);max-width:min(90vw,calc(var(--u)*220))}' +
+  '& :where([popover]){--bowled-bg:#000;--bowled-border:var(--bowled-ink);--bowled-radius:4;border:0;background:none;color:inherit;padding:calc(var(--u)*8);max-width:min(90vw,calc(var(--u)*220))}}' +
   '& :where(img,video){max-width:100%}}}';
 
 let sheet: CSSStyleSheet | undefined;

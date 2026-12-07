@@ -1,9 +1,11 @@
-/** End-to-end checks in headless Chrome or Playwright Chromium. */
+/** Full end-to-end suite in Chromium, with portable smoke tests in Firefox and WebKit. */
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
+
+const engine = process.env.BOWLED_ENGINE ?? 'chromium';
 
 // the whole library on `window`: `lib` for the core, `els` for the elements, `plug` for plugin authors
 const bundle = (
@@ -19,6 +21,9 @@ const bundle = (
     write: false,
   })
 ).outputFiles[0].text;
+const browser = await (engine === 'chromium'
+  ? chromium.launch({ channel: process.env.BOWLED_BROWSER ?? 'chrome' })
+  : { firefox, webkit }[engine].launch());
 // tests build their DOM from script, so an empty page is enough
 const server = http
   .createServer((_q, r) => {
@@ -36,13 +41,13 @@ const other = http
   })
   .listen(0);
 const foreign = `http://127.0.0.1:${other.address().port}/x.svg`;
-const browser = await chromium.launch({ channel: process.env.BOWLED_BROWSER ?? 'chrome' });
 
 let failed = 0,
   executed = 0;
 const only = process.argv[2];
-async function test(name, fn, { context = {}, options = {}, html = '' } = {}) {
-  if (only && !name.includes(only)) return;
+async function test(name, fn, { context = {}, options = {}, html = '', portable = false } = {}) {
+  if ((engine !== 'chromium' && !portable) || (only && !name.includes(only))) return;
+  const displayOptions = engine === 'chromium' ? options : { renderer: '2d', ...options };
   executed++;
   const ctx = await browser.newContext({ viewport: { width: 800, height: 600 }, ...context });
   const page = await ctx.newPage();
@@ -88,7 +93,7 @@ async function test(name, fn, { context = {}, options = {}, html = '' } = {}) {
           });
         return bowled.ready;
       },
-      [html, options],
+      [html, displayOptions],
     );
     await page.evaluate(() => tick(4));
     await fn(page);
@@ -375,7 +380,7 @@ await test(
     );
     assert.ok(after > before, `${before} → ${after}`);
   },
-  { html: P },
+  { html: P, portable: true },
 );
 
 await test(
@@ -410,7 +415,7 @@ await test(
     const f1 = await page.evaluate(() => bowled.stats.frames);
     assert.ok(f1 > f0 && f1 - f0 < 60, `caret frames ${f1 - f0}`);
   },
-  { html: '<input id="i" style="width:240px"><input id="p" type="password" value="abc">' },
+  { html: '<input id="i" style="width:240px"><input id="p" type="password" value="abc">', portable: true },
 );
 
 await test(
@@ -495,6 +500,7 @@ await test(
     assert.ok(gaps.drift < gaps.p, `see-through fixed box moved ${gaps.drift}px`);
   },
   {
+    portable: true,
     html: '<div style="height:203px"></div><p id="a" style="margin:0;width:300px">AAAA</p><p id="b" style="margin:97.3px 0 0 400px">BBBB</p><div id="f" style="position:fixed;top:401.5px;left:400px">FFF</div><div style="height:2000px"></div>',
   },
 );
@@ -678,6 +684,21 @@ await test(
     assert.notEqual(r[1], 'rgba(0, 0, 0, 0)');
   },
   { html: P, context: { forcedColors: 'active' } },
+);
+
+await test(
+  'forced colors: checkbox state and keyboard focus are visible',
+  async (page) => {
+    const checkbox = page.getByRole('checkbox', { name: 'Flag' });
+    await page.keyboard.press('Tab');
+    assert.ok(await checkbox.evaluate((el) => el.matches(':focus-visible')));
+    const unchecked = await checkbox.screenshot();
+    await page.keyboard.press('Space');
+    assert.ok(await checkbox.isChecked());
+    assert.notDeepEqual(await checkbox.screenshot(), unchecked, 'checked state changes the rendered pixels');
+    assert.notEqual(await checkbox.evaluate((el) => getComputedStyle(el).outlineStyle), 'none');
+  },
+  { html: '<label><input type="checkbox"> Flag</label>', context: { forcedColors: 'active' } },
 );
 
 await test(
@@ -1427,6 +1448,136 @@ await test('ui factories: single-child containers, common props, select, sprite'
 });
 
 await test(
+  'renderer: unavailable WebGL leaves the panel native and auto falls back to Canvas 2D',
+  async (page) => {
+    const panel = page.locator('#panel');
+    const button = panel.getByRole('button');
+    const nativeText = await button.evaluate((el) => getComputedStyle(el).webkitTextFillColor);
+    await page.evaluate(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        return kind === 'webgl2' ? null : getContext.call(this, kind, ...args);
+      };
+    });
+    await assert.rejects(
+      panel.evaluate((el) => lib.createBowled(el, { renderer: 'webgl' })),
+      /WebGL2 unavailable/,
+    );
+    assert.equal(await panel.evaluate((el) => el.classList.contains('bowled-on')), false);
+    assert.equal(await panel.locator('canvas').count(), 0);
+    assert.equal(await button.evaluate((el) => getComputedStyle(el).webkitTextFillColor), nativeText);
+    const fallback = await panel.evaluate(async (el) => {
+      const display = lib.createBowled(el, { renderer: 'auto', boot: false });
+      await display.ready;
+      await tick();
+      const result = [display.rendererKind, display.surface.buf.some((pixel) => (pixel & 255) > 0)];
+      display.destroy();
+      return result;
+    });
+    assert.deepEqual(fallback, ['2d', true]);
+    await assert.rejects(
+      panel.evaluate((el) => {
+        HTMLCanvasElement.prototype.getContext = () => null;
+        lib.createBowled(el, { renderer: 'auto', boot: false });
+      }),
+      /Canvas 2D unavailable/,
+    );
+    assert.equal(await panel.locator('canvas').count(), 0);
+    assert.equal(await button.evaluate((el) => getComputedStyle(el).webkitTextFillColor), nativeText);
+  },
+  {
+    html: '<section id="main"></section><section id="panel" style="width:200px;height:80px"><button>Go</button></section>',
+    options: { root: '#main', renderer: '2d' },
+    portable: true,
+  },
+);
+
+await test(
+  'configure: creation options are rejected before applying runtime changes',
+  async (page) => {
+    const start = await page.evaluate(() => bowled.pitch);
+    for (const key of ['renderer', 'styles', 'boot', 'bootDuration']) {
+      await assert.rejects(
+        page.evaluate((key) => bowled.configure({ pitch: 4, [key]: undefined }), key),
+        new RegExp(`"${key}" can only be set when creating a display`),
+      );
+    }
+    assert.equal(await page.evaluate(() => bowled.pitch), start);
+    await page.evaluate(() => bowled.configure({ pitch: 4 }));
+    assert.equal(await page.evaluate(() => bowled.pitch), 4);
+  },
+  { html: P, options: { renderer: '2d' }, portable: true },
+);
+
+await test(
+  'renderer: failure during first resize restores the panel',
+  async (page) => {
+    const result = await page.evaluate(async () => {
+      const panel = document.querySelector('#panel');
+      const width = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+      Object.defineProperty(HTMLCanvasElement.prototype, 'width', {
+        ...width,
+        set(value) {
+          if (this.parentElement === panel) throw new Error('test resize failure');
+          width.set.call(this, value);
+        },
+      });
+      let error;
+      try {
+        lib.createBowled(panel, { renderer: '2d', pitch: 3, boot: false });
+      } catch (caught) {
+        error = caught.message;
+      } finally {
+        Object.defineProperty(HTMLCanvasElement.prototype, 'width', width);
+      }
+      await tick();
+      return [
+        error,
+        panel.classList.contains('bowled-on'),
+        panel.querySelectorAll('canvas').length,
+        panel.style.getPropertyValue('--bowled-px'),
+      ];
+    });
+    assert.deepEqual(result, ['test resize failure', false, 0, '7px']);
+  },
+  {
+    html: '<section id="main"></section><section id="panel" style="--bowled-px:7px"><button>Go</button></section>',
+    options: { root: '#main', renderer: '2d' },
+    portable: true,
+  },
+);
+
+await test(
+  'destroy: restores the panel pitch and stops pending frames',
+  async (page) => {
+    const result = await page.evaluate(async () => {
+      const panel = document.querySelector('#panel');
+      const display = lib.createBowled(panel, { renderer: '2d', pitch: 3, boot: false });
+      const applied = panel.style.getPropertyValue('--bowled-px');
+      display.destroy();
+      display.destroy();
+      await display.ready;
+      display.configure({ pitch: 5 });
+      display.repaint();
+      await tick();
+      return [
+        applied,
+        panel.style.getPropertyValue('--bowled-px'),
+        panel.style.getPropertyPriority('--bowled-px'),
+        panel.querySelectorAll('canvas').length,
+        display.stats.frames,
+      ];
+    });
+    assert.deepEqual(result, ['3px', '7px', 'important', 0, 0]);
+  },
+  {
+    html: '<section id="main"></section><section id="panel" style="--bowled-px:7px!important"><button>Go</button></section>',
+    options: { root: '#main', renderer: '2d' },
+    portable: true,
+  },
+);
+
+await test(
   'destroy: leaves the page as it was',
   async (page) => {
     assert.deepEqual(
@@ -1436,9 +1587,10 @@ await test(
           document.querySelectorAll('canvas').length,
           document.body.className,
           getComputedStyle(a).webkitTextFillColor === 'rgba(0, 0, 0, 0)',
+          document.documentElement.style.getPropertyValue('--bowled-px'),
         ];
       }),
-      [0, '', false],
+      [0, '', false, ''],
     );
   },
   { html: P },

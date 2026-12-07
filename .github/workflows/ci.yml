@@ -29,3 +29,22 @@ jobs:
       - run: pnpm run test:e2e
         env:
           BOWLED_BROWSER: chromium
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright-core install --with-deps ${{ matrix.engine }}
+      - run: pnpm run test:e2e
+        env:
+          BOWLED_ENGINE: ${{ matrix.engine }}

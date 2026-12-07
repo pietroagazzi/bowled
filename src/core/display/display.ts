@@ -11,7 +11,9 @@ import { PRESSABLE, Scene, type Painter } from '../scene/scene.ts';
 import { injectStyles } from '../styles.ts';
 import { lightBuffer, Surface } from '../paint/surface.ts';
 import { clearRasters } from '../paint/text.ts';
-import type { AnimateOptions, BowledOptions } from './options.ts';
+import type { AnimateOptions, BowledOptions, BowledRuntimeOptions } from './options.ts';
+
+const PITCH_PROPERTY = '--bowled-px';
 
 const LAYOUT_EVENTS = (
   'pointerover pointerout pointerdown pointerup pointercancel focusin focusout input change select keydown keyup ' +
@@ -40,6 +42,9 @@ export class BowledDisplay {
   private scene: Scene;
   private renderer: Renderer;
   private page: boolean;
+  private pitchStyle: CSSStyleDeclaration;
+  private pitchOverride?: { value: string; priority: string; applied: string };
+  private addedRootClass = false;
   /** Unmoved copy of the pinned boxes, above the canvas that follows the scroll. Page displays only. */
   private pinned: HTMLCanvasElement | null = null;
   private shift = [0, 0];
@@ -74,6 +79,7 @@ export class BowledDisplay {
     const opts = isRoot ? options : rootOrOptions;
     this.root = rawRoot === document.documentElement ? document.body : rawRoot;
     this.page = this.root === document.body;
+    this.pitchStyle = (this.page ? document.documentElement : this.root).style;
     this.o = {
       pitch: 1,
       dot: 0.9,
@@ -89,36 +95,43 @@ export class BowledDisplay {
       plugins: [],
       ...opts,
     };
-    // before the boot, whose effect may come from a plugin
-    opts.plugins?.forEach(use);
-    if (this.o.styles) injectStyles();
-    this.root.classList.add('bowled-on');
-    // before anything measures the page: one layout instead of two
-    const fonts = [loadFonts(true)];
-    const made = createRenderer(overlay, this.o.renderer);
-    this.renderer = made.renderer;
-    this.canvas = made.canvas;
-    this.rendererKind = made.renderer.kind;
-    this.root.prepend(this.canvas);
     this.scene = new Scene(() => this.sync());
     this.scene.reduced = this.surface.still = this.motion.matches;
 
     this.mutations = new MutationObserver((records) => {
       if (records.some((r) => r.target !== this.canvas && r.target !== this.pinned)) this.sync(true);
     });
-    this.mutations.observe(this.root, { subtree: true, childList: true, attributes: true, characterData: true });
     this.resizes = new ResizeObserver(() => this.resize());
-    this.resizes.observe(this.root);
-    this.listen();
-    this.resize();
 
-    if (this.o.boot && !this.surface.still) this.boot(this.o.boot, this.o.bootDuration);
-    this.ready = Promise.all(fonts)
-      .catch(() => undefined)
-      .then(() => {
-        this.scene.ready = true;
-        this.sync(true);
-      });
+    const made = createRenderer(overlay, this.o.renderer);
+    this.renderer = made.renderer;
+    this.canvas = made.canvas;
+    this.rendererKind = made.renderer.kind;
+    try {
+      // The boot effect may come from a plugin.
+      opts.plugins?.forEach(use);
+      if (this.o.styles) injectStyles();
+      this.addedRootClass = !this.root.classList.contains('bowled-on');
+      this.root.classList.add('bowled-on');
+      this.root.prepend(this.canvas);
+      // Start loading before measuring so the layout gets the right font metrics.
+      this.ready = loadFonts(true)
+        .catch(() => undefined)
+        .then(() => {
+          if (this.abort.signal.aborted) return;
+          this.scene.ready = true;
+          this.sync(true);
+        });
+      this.mutations.observe(this.root, { subtree: true, childList: true, attributes: true, characterData: true });
+      this.resizes.observe(this.root);
+      this.listen();
+      this.resize();
+
+      if (this.o.boot && !this.surface.still) this.boot(this.o.boot, this.o.bootDuration);
+    } catch (error) {
+      this.destroy();
+      throw error;
+    }
   }
 
   /** Re-reads the DOM on the next frame. `layout` also drops cached text positions. */
@@ -129,11 +142,14 @@ export class BowledDisplay {
   }
 
   /** Changes display options at runtime. */
-  configure(options: BowledOptions): void {
+  configure(options: BowledRuntimeOptions): void {
+    if (this.abort.signal.aborted) return;
+    for (const key of ['renderer', 'styles', 'boot', 'bootDuration']) {
+      if (Object.hasOwn(options, key)) throw new TypeError(`Bowled: "${key}" can only be set when creating a display`);
+    }
     options.plugins?.forEach(use);
     Object.assign(this.o, options);
     this.resize();
-    this.sync(true);
   }
 
   /** Switches the whole panel on with an effect. */
@@ -147,6 +163,7 @@ export class BowledDisplay {
     effect: EffectName | TransitionName | Effect | Transition = 'dissolve',
     { duration, delay = 0, reverse = false, from }: AnimateOptions = {},
   ): Promise<void> {
+    if (this.abort.signal.aborted) return Promise.resolve();
     return this.scene.play(resolveElement(el, this.root), effect, performance.now() + delay, duration, reverse, from);
   }
 
@@ -187,6 +204,7 @@ export class BowledDisplay {
   }
 
   destroy(): void {
+    if (this.abort.signal.aborted) return;
     this.abort.abort();
     this.mutations.disconnect();
     this.resizes.disconnect();
@@ -195,8 +213,18 @@ export class BowledDisplay {
     this.renderer.dispose();
     this.canvas.remove();
     this.pinned?.remove();
-    this.root.classList.remove('bowled-on');
+    if (this.addedRootClass) this.root.classList.remove('bowled-on');
+    const { pitchStyle: style, pitchOverride: override } = this;
+    if (
+      override &&
+      style.getPropertyValue(PITCH_PROPERTY) === override.applied &&
+      !style.getPropertyPriority(PITCH_PROPERTY)
+    ) {
+      if (override.value) style.setProperty(PITCH_PROPERTY, override.value, override.priority);
+      else style.removeProperty(PITCH_PROPERTY);
+    }
     for (const run of this.scene.runs.values()) run.done?.();
+    this.scene.runs.clear();
   }
 
   [Symbol.dispose](): void {
@@ -325,9 +353,17 @@ export class BowledDisplay {
   private setPitch(): void {
     const dpr = devicePixelRatio || 1;
     this.device = Math.max(2, Math.round(this.o.pitch * dpr));
-    const px = `${(this.pitch = this.device / dpr)}px`,
-      style = (this.page ? document.documentElement : this.root).style;
-    if (style.getPropertyValue('--bowled-px') !== px) style.setProperty('--bowled-px', px);
+    const px = `${(this.pitch = this.device / dpr)}px`;
+    const style = this.pitchStyle;
+    const value = style.getPropertyValue(PITCH_PROPERTY);
+    if (value === px) return;
+    const priority = style.getPropertyPriority(PITCH_PROPERTY);
+    if (!this.pitchOverride || value !== this.pitchOverride.applied || priority) {
+      this.pitchOverride = { value, priority, applied: px };
+    } else {
+      this.pitchOverride.applied = px;
+    }
+    style.setProperty(PITCH_PROPERTY, px);
   }
 
   private measure(): { cols: number; rows: number; left: number; top: number } {
@@ -383,7 +419,7 @@ export class BowledDisplay {
   }
 
   private schedule(): void {
-    if (!this.raf) this.raf = requestAnimationFrame(this.frame);
+    if (!this.abort.signal.aborted && !this.raf) this.raf = requestAnimationFrame(this.frame);
   }
 
   private later(ms: number): void {

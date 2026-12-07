@@ -155,7 +155,7 @@ class Canvas2DRenderer implements Renderer {
   private ctx: CanvasRenderingContext2D;
   private canvas: HTMLCanvasElement;
   private low = document.createElement('canvas');
-  private lowCtx = this.low.getContext('2d')!;
+  private lowCtx: CanvasRenderingContext2D;
   private image: ImageData | null = null;
   private out32: Uint32Array | null = null;
   private mask: CanvasPattern | null = null;
@@ -169,8 +169,12 @@ class Canvas2DRenderer implements Renderer {
   private stale = true;
 
   constructor(canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext('2d');
+    const lowCtx = this.low.getContext('2d');
+    if (!ctx || !lowCtx) throw new Error('Canvas 2D unavailable');
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d')!;
+    this.ctx = ctx;
+    this.lowCtx = lowCtx;
     this.low.addEventListener('contextrestored', () => {
       this.stale = true;
     });

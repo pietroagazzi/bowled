@@ -25,8 +25,21 @@ document.body.append(
 );
 ```
 
-Use regular HTML or the `ui` factories. Pass a selector such as
-`createBowled('#panel')` to render a single container.
+Use regular HTML or the `ui` factories. To render a single container, create a
+display when the container mounts and destroy it during cleanup.
+
+```ts
+const display = createBowled('#panel', { renderer: 'auto', boot: false });
+display.configure({ pitch: 3 });
+
+// When the panel unmounts
+display.destroy();
+```
+
+`renderer`, `styles`, `boot`, and `bootDuration` are creation options.
+`configure()` accepts `BowledRuntimeOptions` for settings such as pitch, glow,
+and tones, and throws if passed a creation option. Use `display.boot()` to play
+a power-on effect on demand.
 
 ## License
 
