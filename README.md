@@ -72,6 +72,12 @@ pnpm exec playwright-core install --no-shell chromium
 BOWLED_BROWSER=chromium pnpm run bench
 ```
 
+## Releasing
+
+Set `version` in `package.json`, then push the matching `v` tag, such as
+`v0.1.0`. GitHub Actions runs the checks and the full browser suite, then
+publishes to npm through trusted publishing, without a stored token.
+
 ## License
 
 [MIT](LICENSE)
