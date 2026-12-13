@@ -69,7 +69,7 @@
     "git-cliff": "^2.14.2",
     "playwright-core": "^1.65.2",
     "prettier": "3.10.2",
-    "rumdl": "0.3.10",
+    "rumdl": "0.4.1",
     "typescript": "^7.0.2"
   },
   "publishConfig": {
