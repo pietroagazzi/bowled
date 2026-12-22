@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bowled editor</title>
+    <link rel="icon" href="bowled.svg" />
+    <link rel="stylesheet" href="editor.css" />
+  </head>
+  <body>
+    <main>
+      <section>
+        <label for="code">Sketch. <code>oled</code> is the panel, <code>bowled</code> is the library.</label>
+        <textarea id="code" spellcheck="false" autocapitalize="off"></textarea>
+        <div class="bar">
+          <button id="run">Run</button>
+          <label
+            >Size
+            <select id="size">
+              <option>128x64</option>
+              <option>128x32</option>
+              <option>96x64</option>
+              <option>240x135</option>
+            </select>
+          </label>
+          <button id="reset">Reset sketch</button>
+        </div>
+        <output id="error" role="alert"></output>
+      </section>
+      <section>
+        <div id="panel"></div>
+        <div class="bar">
+          <button data-export="toBitmap">Adafruit bitmap</button>
+          <button data-export="toXBM">XBM</button>
+          <button data-export="toSSD1306">SSD1306 pages</button>
+          <label><input type="checkbox" id="dither" /> Dither</label>
+        </div>
+        <label for="out">C array of the picture on the panel</label>
+        <textarea id="out" readonly></textarea>
+      </section>
+    </main>
+    <script type="module" src="editor.js"></script>
+  </body>
+</html>
