@@ -1,0 +1,27 @@
+html {
+  background: #000;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* a finger that goes sideways drags, one that goes up or down scrolls */
+canvas {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* the ball is over whatever else has a cursor of its own */
+.grab {
+  cursor: grab !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

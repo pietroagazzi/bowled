@@ -1,0 +1,66 @@
+:root {
+  color-scheme: dark;
+  font:
+    14px/1.4 ui-monospace,
+    monospace;
+}
+
+body {
+  margin: 0;
+  background: #000;
+  color: #ddd;
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+  padding: 1rem;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 12rem;
+  padding: 0.5rem;
+  background: #0b0b0b;
+  color: inherit;
+  border: 1px solid #333;
+  font: inherit;
+  white-space: pre;
+}
+
+#code {
+  min-height: 70vh;
+}
+
+#panel {
+  height: 20rem;
+  border: 1px solid #333;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+button,
+select {
+  font: inherit;
+  padding: 0.25rem 0.75rem;
+  background: #111;
+  color: inherit;
+  border: 1px solid #444;
+}
+
+#error {
+  color: #fff;
+}
