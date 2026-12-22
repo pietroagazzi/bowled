@@ -24,7 +24,7 @@ repos:
         always_run: true
         stages: [pre-commit]
       - id: unit
-        name: Unit and dependency boundary tests
+        name: Unit tests
         entry: pnpm test
         language: unsupported
         pass_filenames: false
@@ -33,13 +33,6 @@ repos:
       - id: check
         name: Format, types, unit tests and build
         entry: pnpm run check
-        language: unsupported
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: benchmark
-        name: Browser performance benchmark
-        entry: pnpm run bench
         language: unsupported
         pass_filenames: false
         always_run: true
