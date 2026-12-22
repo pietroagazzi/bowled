@@ -1,17 +1,18 @@
 {
-  "name": "bowled",
+  "name": "@agazzipietro/bowled",
   "version": "0.0.2",
-  "description": "Bowled: DOM-first black and white OLED component library. Everything on the page is made of real, square, page-aligned pixels of light.",
+  "description": "Bowled: draw on a black and white OLED panel of square pixels, with an API in the style of the Arduino graphics libraries.",
   "keywords": [
     "oled",
     "pixel",
     "dot-matrix",
-    "dom",
-    "components",
-    "web-components",
+    "adafruit-gfx",
+    "ssd1306",
     "canvas",
     "bitmap-font"
   ],
+  "homepage": "https://pietroagazzi.github.io/bowled/",
+  "bugs": "https://github.com/pietroagazzi/bowled/issues",
   "license": "MIT",
   "author": "Pietro Agazzi",
   "repository": {
@@ -20,10 +21,7 @@
   },
   "type": "module",
   "packageManager": "pnpm@12.6.0",
-  "sideEffects": [
-    "./dist/elements.js",
-    "./dist/style.css"
-  ],
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/types/index.d.ts",
   "exports": {
@@ -31,15 +29,26 @@
       "types": "./dist/types/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./elements": {
-      "types": "./dist/types/elements/index.d.ts",
-      "default": "./dist/elements.js"
+    "./interact": {
+      "types": "./dist/types/interact/index.d.ts",
+      "default": "./dist/interact.js"
     },
-    "./plugin": {
-      "types": "./dist/types/plugin/index.d.ts",
-      "default": "./dist/plugin.js"
+    "./motion": {
+      "types": "./dist/types/motion/index.d.ts",
+      "default": "./dist/motion.js"
     },
-    "./style.css": "./dist/style.css",
+    "./scroll": {
+      "types": "./dist/types/scroll/index.d.ts",
+      "default": "./dist/scroll.js"
+    },
+    "./formats": {
+      "types": "./dist/types/formats/index.d.ts",
+      "default": "./dist/formats.js"
+    },
+    "./space": {
+      "types": "./dist/types/space/index.d.ts",
+      "default": "./dist/space.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -50,19 +59,25 @@
     "format:check": "prettier --check .",
     "lint:markdown": "rumdl check --deny-config-warnings",
     "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
+    "site": "node scripts/site.mjs",
+    "site:dev": "node scripts/site.mjs --serve",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"test/*.test.ts\"",
     "test:e2e": "node test/e2e.mjs",
-    "bench": "node test/e2e.mjs performance:",
+    "version": "git-cliff --tag v$npm_package_version -o CHANGELOG.md && prettier --write CHANGELOG.md && git add CHANGELOG.md",
     "check": "pnpm run format:check && pnpm run lint:markdown && pnpm run typecheck && pnpm test && pnpm run build",
     "prepublishOnly": "pnpm run check && pnpm run test:e2e"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
-    "playwright-core": "^1.65.1",
-    "prettier": "3.10.1",
+    "git-cliff": "^2.14.2",
+    "playwright-core": "^1.65.2",
+    "prettier": "3.10.2",
     "rumdl": "0.3.10",
     "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
