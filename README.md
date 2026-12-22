@@ -1,0 +1,112 @@
+# Bowled
+
+![A sketch typed on the panel, then a bowling strike and the name Bowled][cover]
+
+Bowled draws a black-and-white OLED panel of square pixels in the browser. You
+draw on it from JavaScript, as on a screen driven by an Arduino: clear, draw,
+then `display()`. The API follows Adafruit GFX without the limits of a
+microcontroller. It has no runtime dependencies.
+
+It borrows the look and the workflow of such a screen, but it does not emulate
+any display hardware or controller: the panel is a `<canvas>` element.
+
+## Beta
+
+Bowled is in beta. Backward compatibility is not guaranteed: the API may break
+from one beta version to the next. Pin an exact version, and read the
+[changelog](CHANGELOG.md) before you upgrade.
+
+## Quick start
+
+```sh
+pnpm add @agazzipietro/bowled
+```
+
+```ts
+import { createBowled, INVERSE } from '@agazzipietro/bowled';
+
+const oled = createBowled(document.body, { pitch: 4 });
+
+oled.loop((time) => {
+  oled.clearDisplay();
+  oled.drawRoundRect(0, 0, oled.width, oled.height, 4);
+  oled.setCursor(8, 8).setTextSize(2).println('Hello');
+  oled.fillCircle(oled.width / 2 + Math.sin(time / 500) * 40, 45, 6, INVERSE);
+  oled.display();
+});
+```
+
+## What is in it
+
+- A drawing API in the style of Adafruit GFX: lines, shapes, text, bitmaps,
+  sprites and dithered images.
+- A panel on a 2D canvas, which is not repainted while the picture stays the
+  same.
+- Separate imports, which cost nothing unless you use them: `/interact` for the
+  pointer, `/scroll` for scrolling pages, `/motion` for tweens and transitions,
+  `/formats` to export pictures to real displays, and `/space`, a small 3D
+  renderer (experimental).
+
+## How it works
+
+### The framebuffer
+
+A `Surface` is a `Uint8Array` with one byte per pixel: 256 levels of grey, where
+0 is off and 255 is fully lit. Drawing is JavaScript that writes into this
+array, on the CPU; the one exception is pictures given to `drawImage`, which the
+browser first resizes on a canvas. There is no WebGL or WebGPU, and the 3D
+renderer in `/space` also works in software.
+
+The panel is a `Surface` with a second buffer, which holds what has been
+submitted to the screen. Drawing changes only the first one.
+
+### From the buffer to the screen
+
+1. `display()` compares the two buffers, four pixels at a time, copies what
+   changed and records the range of rows that differ.
+2. The screen is updated at the end of a `loop()` frame, or else in the next
+   animation frame, so several calls to `display()` are painted together.
+3. The changed rows are turned from bytes into RGBA and written to a hidden
+   canvas as large as the panel resolution.
+4. `drawImage` copies that canvas onto the visible one, enlarged without
+   smoothing, so each pixel becomes a solid square.
+
+The side of a square is a whole number of device pixels. The requested `pitch`
+is rounded to fit, and `oled.pitch` holds the value in use.
+
+Unlit pixels are shown as a very dark grey (14 out of 255), not pure black, and
+darker values are raised to it. `capture({ scaled: false })` returns the values
+of the buffer as they are.
+
+### What it costs
+
+- Drawing calls cost CPU time in proportion to the pixels they touch.
+- `display()` reads the whole buffer, even when nothing has changed.
+- Only changed rows are converted, but `drawImage` enlarges the whole panel
+  every time, even for a single changed pixel.
+
+Large panels that animate on every frame are the heaviest case. Their frame
+times have not been measured.
+
+## Open points
+
+- **Dots:** pixels are solid squares. Round dots are not supported.
+- **Gaps:** there is no space between pixels, and no option to add one.
+
+## Development
+
+```sh
+pnpm install
+pnpm run check
+pnpm run test:e2e
+pnpm run site:dev
+```
+
+`site:dev` also serves `editor.html`: write a sketch, see it on a panel, and
+copy the picture as a C array.
+
+## License
+
+MIT
+
+[cover]: assets/bowled-preview.gif
