@@ -75,7 +75,7 @@ export function reveal(surface: Surface, progress: number, kind: Transition | Mi
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) buffer[i] = buffer[i] * mix(x, y, w, h, p) + 0.5;
 }
 
-export interface MarqueeOptions extends Omit<TextOptions, 'width'> {
+export interface MarqueeOptions extends Omit<TextOptions, 'width' | 'align'> {
   /** Columns between one copy of the text and the next; 8 × the text size by default. */
   gap?: number;
 }

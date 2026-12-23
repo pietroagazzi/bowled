@@ -111,3 +111,10 @@ test('GFX fonts: a source that is not a whole font is refused', () => {
   assert.throws(() => parseGFXFont('int main() {}'), SyntaxError);
   assert.throws(() => parseGFXFont(header('0').replace('TINY_LAST, 6', '0x30, 6')), SyntaxError);
 });
+
+test('GFX fonts: alignment uses the width of the font', () => {
+  const draw = (x: number, align?: 'center' | 'right') =>
+    rows(new Surface(16, 8).setFont(font).drawText(`${RING}${TAIL}`, x, 4, { align }));
+  assert.deepEqual(draw(16, 'right'), draw(10));
+  assert.deepEqual(draw(8, 'center'), draw(5));
+});

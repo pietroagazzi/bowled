@@ -47,6 +47,16 @@ oled.loop((time) => {
   `/formats` to export pictures to real displays, and `/space`, a small 3D
   renderer (experimental).
 
+## Text alignment
+
+`drawText` takes an `align` option: `left` (the default), `center` or `right`.
+It says which part of each line is at `x`.
+
+```ts
+oled.drawText('Title', oled.width / 2, 0, { align: 'center' });
+oled.drawText(score, oled.width, 0, { align: 'right' });
+```
+
 ## Fonts
 
 Bowled supports Adafruit GFX fonts in addition to its built-in font. It does not

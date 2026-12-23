@@ -36,6 +36,8 @@ export interface TextLayout {
 export interface TextOptions extends TextLayout {
   /** The current text colour by default. */
   color?: Color;
+  /** Whether `x` is the left edge, the middle or the right edge of every line; `left` by default. */
+  align?: 'left' | 'center' | 'right';
 }
 
 export type Point = readonly [x: number, y: number];
@@ -651,12 +653,20 @@ export class Surface {
 
   /** Draws a paragraph from `x, y`, broken between words. The cursor does not move. */
   drawText(value: unknown, x: number, y: number, options: TextOptions = {}): this {
-    const { width = Infinity, color = this.textColor } = options,
+    const { width = Infinity, color = this.textColor, align = 'left' } = options,
       size = textScale(options.size ?? this.textSize),
       { lineHeight = this.lineBox(size) } = options;
     x = Math.round(x);
     for (const line of this.lines(String(value), width, size)) {
-      this.layout(line, x, Math.round(y), (ch, cx, cy, w) => this.put(ch, cx, cy, w, color, size), size, false);
+      const before = align === 'left' ? 0 : this.lineWidth(line, size) >> (align === 'center' ? 1 : 0);
+      this.layout(
+        line,
+        x - before,
+        Math.round(y),
+        (ch, cx, cy, w) => this.put(ch, cx, cy, w, color, size),
+        size,
+        false,
+      );
       y += lineHeight;
     }
     return this;
