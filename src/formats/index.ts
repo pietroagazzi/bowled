@@ -99,10 +99,12 @@ export function parseGFXFont(source: string): GFXfont {
   };
   const numbers = (text: string) => (text.match(/-?\b(0x[\da-f]+|\d+)\b/gi) ?? []).map(Number);
   const bitmap = Uint8Array.from(numbers(body('uint8_t'))),
-    glyph = Array.from(body('GFXglyph').matchAll(/\{([^{}]*)\}/g), ([, fields]) => numbers(fields)),
     // the two pointers come first: their names may hold digits, but no number of their own
-    [first, last, yAdvance] = numbers(body('GFXfont').replace(/\w+/g, (word) => macros.get(word) ?? word));
-  if (yAdvance === undefined || glyph.length !== last - first + 1 || glyph.some((g) => g.length !== 6))
+    [first, last, yAdvance] = numbers(body('GFXfont').replace(/\w+/g, (word) => macros.get(word) ?? word)),
+    count = last - first + 1,
+    // Extended TomThumb includes extra glyphs beyond the last addressable character.
+    glyph = Array.from(body('GFXglyph').matchAll(/\{([^{}]*)\}/g), ([, fields]) => numbers(fields)).slice(0, count);
+  if (yAdvance === undefined || count <= 0 || glyph.length !== count || glyph.some((g) => g.length !== 6))
     throw new SyntaxError('Bowled: the glyphs do not match the GFXfont declaration');
   return { bitmap, glyph: glyph as unknown as GFXglyph[], first, last, yAdvance };
 }

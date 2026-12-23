@@ -623,12 +623,13 @@ export class Surface {
   }
 
   /**
-   * Writes with an Adafruit GFX font, or with the built-in one when called without. The cursor moves
-   * by the ascent of the built-in font, so that the baseline stays where it was. As in Adafruit GFX,
+   * Writes with an Adafruit GFX font, or with the built-in one when called without. The cursor
+   * moves to keep the baseline where it was. As in Adafruit GFX,
    * such a font has no text background and skips the characters it lacks; `bold` and `mono` do not apply.
    */
   setFont(font: GFXfont | null = null): this {
-    if (!font !== !this.font) this.cursorY += (font ? ASCENT : -ASCENT) * this.textSize;
+    // The GFX cursor sits on the last row of a capital, counting from row zero.
+    if (!font !== !this.font) this.cursorY += (font ? 1 : -1) * (ASCENT - 1) * this.textSize;
     this.font = font;
     return this;
   }
@@ -658,15 +659,12 @@ export class Surface {
       { lineHeight = this.lineBox(size) } = options;
     x = Math.round(x);
     for (const line of this.lines(String(value), width, size)) {
-      const before = align === 'left' ? 0 : this.lineWidth(line, size) >> (align === 'center' ? 1 : 0);
-      this.layout(
-        line,
-        x - before,
-        Math.round(y),
-        (ch, cx, cy, w) => this.put(ch, cx, cy, w, color, size),
-        size,
-        false,
-      );
+      let start = x;
+      if (this.font || align !== 'left') {
+        const { left, w } = this.lineMetrics(line, size);
+        start -= left + (align === 'right' ? w : align === 'center' ? w >> 1 : 0);
+      }
+      this.layout(line, start, Math.round(y), (ch, cx, cy, w) => this.put(ch, cx, cy, w, color, size), size, false);
       y += lineHeight;
     }
     return this;
@@ -677,37 +675,53 @@ export class Surface {
     const size = textScale(options.size ?? this.textSize),
       { width = Infinity, lineHeight = this.lineBox(size) } = options,
       lines = this.lines(String(value), width, size);
-    return { w: Math.max(...lines.map((line) => this.lineWidth(line, size))), h: lines.length * lineHeight };
+    return { w: Math.max(...lines.map((line) => this.lineMetrics(line, size).w)), h: lines.length * lineHeight };
   }
 
   private lineBox(size: number): number {
     return (this.font ? this.font.yAdvance : LINE) * size;
   }
 
-  private lineWidth(line: string, size: number): number {
+  private lineMetrics(line: string, size: number): { left: number; w: number } {
+    const { font } = this;
+    if (font) {
+      // Any glyph can extend past either end of the line. Keep the advance of spaces.
+      let left = 0,
+        right = 0;
+      this.layout(
+        line,
+        0,
+        0,
+        (ch, x, _, advanced) => {
+          const [, width, height, , xOffset] = gfxGlyph(font, ch)!;
+          if (width && height && ch !== ' ') {
+            left = Math.min(left, x + xOffset * size);
+            right = Math.max(right, x + (xOffset + width) * size);
+          } else right = Math.max(right, x + advanced);
+        },
+        size,
+        false,
+      );
+      return { left, w: right - left };
+    }
     let last = '',
-      left = 0;
+      lastX = 0;
     this.layout(
       line,
       0,
       0,
       (ch, x) => {
         last = ch;
-        left = x;
+        lastX = x;
       },
       size,
       false,
     );
-    if (!last) return 0;
-    if (this.font) {
-      // a space has no ink: its width is its advance
-      const end = this.glyphWidth(last, size) || gfxGlyph(this.font, last)![3] * size;
-      return left + end;
-    }
+    if (!last) return { left: 0, w: 0 };
     const { bold = false, mono = false } = this.textStyle,
       // the whole cell even if the ink is narrower, or a counter would jump at every 1
       cell = (advanceOf(last, false, mono) - 1) * size + (bold ? boldBy(size) : 0);
-    return left + Math.max(cell, this.glyphWidth(last, size));
+    return { left: 0, w: lastX + Math.max(cell, this.glyphWidth(last, size)) };
   }
 
   /** From the cursor to the right edge, including any stroke that runs into the spacing. */
@@ -736,7 +750,7 @@ export class Surface {
       for (const word of paragraph.split(' ')) {
         const longer: string = line === null ? word : `${line} ${word}`;
         // a word that does not fit even on a line of its own stays on it, with its indentation
-        if (!line?.trim() || this.lineWidth(longer, size) <= width) line = longer;
+        if (!line?.trim() || this.lineMetrics(longer, size).w <= width) line = longer;
         else {
           lines.push(line);
           line = word;
@@ -777,12 +791,15 @@ export class Surface {
       right = -Infinity,
       bottom = -Infinity;
     this.layout(text, x, y, (ch, cx, cy) => {
-      const [, width, height, , xOffset, yOffset] = gfxGlyph(font, ch)!;
-      if (!width || !height) return;
-      left = Math.min(left, cx + xOffset * size);
-      top = Math.min(top, cy + yOffset * size);
-      right = Math.max(right, cx + (xOffset + width) * size);
-      bottom = Math.max(bottom, cy + (yOffset + height) * size);
+      const glyph = gfxGlyph(font, ch)!;
+      cx = Math.round(cx) + glyph[4] * size;
+      cy = Math.round(cy) + glyph[5] * size;
+      gfxRuns(font, glyph, (column, row, length) => {
+        left = Math.min(left, cx + column * size);
+        top = Math.min(top, cy + row * size);
+        right = Math.max(right, cx + (column + length) * size);
+        bottom = Math.max(bottom, cy + (row + 1) * size);
+      });
     });
     return right < left ? { x, y, w: 0, h: 0 } : { x: left, y: top, w: right - left, h: bottom - top };
   }
