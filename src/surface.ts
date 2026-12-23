@@ -1,5 +1,6 @@
-import { LINE, boldBy, onGlyphChange } from './font/glyphs.ts';
+import { ASCENT, LINE, boldBy, onGlyphChange } from './font/glyphs.ts';
 import { advanceOf, drawable, mask } from './font/face.ts';
+import { gfxDrawable, gfxGlyph, gfxRuns, type GFXfont } from './font/gfx.ts';
 import { INVERSE, WHITE, type Color } from './color.ts';
 import { rasterize, type ImageStyle } from './image.ts';
 import type { Space } from './space/space.ts';
@@ -28,13 +29,15 @@ export interface TextLayout {
   /** Lines are broken between words to fit it. A longer word sticks out. No limit by default. */
   width?: number;
   size?: number;
-  /** Rows from one line to the next; 12 × `size` by default. */
+  /** Rows from one line to the next; by default 12 × `size`, or the `yAdvance` of the font × `size`. */
   lineHeight?: number;
 }
 
 export interface TextOptions extends TextLayout {
   /** The current text colour by default. */
   color?: Color;
+  /** Whether `x` is the left edge, the middle or the right edge of every line; `left` by default. */
+  align?: 'left' | 'center' | 'right';
 }
 
 export type Point = readonly [x: number, y: number];
@@ -67,6 +70,9 @@ const BLENDS: Record<Blend, (under: number, over: number) => number> = {
 /** Broken lines: the same paragraph is drawn again on every frame. */
 const broken = new Map<string, string[]>();
 onGlyphChange(() => broken.clear());
+/** Tells fonts apart in the keys of `broken`. */
+const fontIds = new WeakMap<GFXfont, number>();
+let fontCount = 0;
 
 /** The ends of the last `run`, kept here so that a row costs no allocation. */
 let runFrom = 0,
@@ -91,6 +97,7 @@ export class Surface {
   private textBackground: Color | null = null;
   private textStyle: TextStyle = {};
   private textWrap = true;
+  private font: GFXfont | null = null;
 
   constructor(width = 0, height = 0) {
     this.allocate(width, height);
@@ -576,7 +583,10 @@ export class Surface {
     return this;
   }
 
-  /** Top left of the next `print`: the line box is 12 pixels tall, capitals start on its fourth row. */
+  /**
+   * Where the next `print` starts. With the built-in font it is the top left: the line box is 12 pixels
+   * tall, capitals start on its fourth row. With a font given to `setFont` it is on the baseline.
+   */
   setCursor(x: number, y: number): this {
     this.cursorX = Math.round(x);
     this.cursorY = Math.round(y);
@@ -612,6 +622,18 @@ export class Surface {
     return this;
   }
 
+  /**
+   * Writes with an Adafruit GFX font, or with the built-in one when called without. The cursor
+   * moves to keep the baseline where it was. As in Adafruit GFX,
+   * such a font has no text background and skips the characters it lacks; `bold` and `mono` do not apply.
+   */
+  setFont(font: GFXfont | null = null): this {
+    // The GFX cursor sits on the last row of a capital, counting from row zero.
+    if (!font !== !this.font) this.cursorY += (font ? 1 : -1) * (ASCENT - 1) * this.textSize;
+    this.font = font;
+    return this;
+  }
+
   /** Whether `print` starts a new line at the right edge. */
   setTextWrap(wrap: boolean): this {
     this.textWrap = wrap;
@@ -626,18 +648,23 @@ export class Surface {
   }
 
   private put(ch: string, x: number, y: number, advanced: number, color: Color, size: number): void {
-    if (this.textBackground !== null) this.fillRect(x, y, advanced, LINE * size, this.textBackground);
+    if (this.textBackground !== null && !this.font) this.fillRect(x, y, advanced, LINE * size, this.textBackground);
     this.drawChar(x, y, ch, color, size);
   }
 
   /** Draws a paragraph from `x, y`, broken between words. The cursor does not move. */
   drawText(value: unknown, x: number, y: number, options: TextOptions = {}): this {
-    const { width = Infinity, color = this.textColor } = options,
+    const { width = Infinity, color = this.textColor, align = 'left' } = options,
       size = textScale(options.size ?? this.textSize),
-      { lineHeight = LINE * size } = options;
+      { lineHeight = this.lineBox(size) } = options;
     x = Math.round(x);
     for (const line of this.lines(String(value), width, size)) {
-      this.layout(line, x, Math.round(y), (ch, cx, cy, w) => this.put(ch, cx, cy, w, color, size), size, false);
+      let start = x;
+      if (this.font || align !== 'left') {
+        const { left, w } = this.lineMetrics(line, size);
+        start -= left + (align === 'right' ? w : align === 'center' ? w >> 1 : 0);
+      }
+      this.layout(line, start, Math.round(y), (ch, cx, cy, w) => this.put(ch, cx, cy, w, color, size), size, false);
       y += lineHeight;
     }
     return this;
@@ -646,34 +673,63 @@ export class Surface {
   /** The size `drawText` would take, without the space after the last letter of a line. */
   measureText(value: unknown, options: TextLayout = {}): { w: number; h: number } {
     const size = textScale(options.size ?? this.textSize),
-      { width = Infinity, lineHeight = LINE * size } = options,
+      { width = Infinity, lineHeight = this.lineBox(size) } = options,
       lines = this.lines(String(value), width, size);
-    return { w: Math.max(...lines.map((line) => this.lineWidth(line, size))), h: lines.length * lineHeight };
+    return { w: Math.max(...lines.map((line) => this.lineMetrics(line, size).w)), h: lines.length * lineHeight };
   }
 
-  private lineWidth(line: string, size: number): number {
+  private lineBox(size: number): number {
+    return (this.font ? this.font.yAdvance : LINE) * size;
+  }
+
+  private lineMetrics(line: string, size: number): { left: number; w: number } {
+    const { font } = this;
+    if (font) {
+      // Any glyph can extend past either end of the line. Keep the advance of spaces.
+      let left = 0,
+        right = 0;
+      this.layout(
+        line,
+        0,
+        0,
+        (ch, x, _, advanced) => {
+          const [, width, height, , xOffset] = gfxGlyph(font, ch)!;
+          if (width && height && ch !== ' ') {
+            left = Math.min(left, x + xOffset * size);
+            right = Math.max(right, x + (xOffset + width) * size);
+          } else right = Math.max(right, x + advanced);
+        },
+        size,
+        false,
+      );
+      return { left, w: right - left };
+    }
     let last = '',
-      left = 0;
+      lastX = 0;
     this.layout(
       line,
       0,
       0,
       (ch, x) => {
         last = ch;
-        left = x;
+        lastX = x;
       },
       size,
       false,
     );
-    if (!last) return 0;
+    if (!last) return { left: 0, w: 0 };
     const { bold = false, mono = false } = this.textStyle,
       // the whole cell even if the ink is narrower, or a counter would jump at every 1
       cell = (advanceOf(last, false, mono) - 1) * size + (bold ? boldBy(size) : 0);
-    return left + Math.max(cell, this.glyphWidth(last, size));
+    return { left: 0, w: lastX + Math.max(cell, this.glyphWidth(last, size)) };
   }
 
   /** From the cursor to the right edge, including any stroke that runs into the spacing. */
   private glyphWidth(ch: string, size: number): number {
+    if (this.font) {
+      const [, width, height, , xOffset] = gfxGlyph(this.font, ch)!;
+      return width && height ? (xOffset + width) * size : 0;
+    }
     const { bold = false, mono } = this.textStyle,
       m = mask(ch, size, bold);
     return (mono ? m.bx : 0) + m.w;
@@ -682,7 +738,10 @@ export class Surface {
   private lines(text: string, width: number, size: number): string[] {
     if (width === Infinity) return text.split('\n');
     const { bold, mono } = this.textStyle,
-      key = `${size}/${width}/${bold ? 'b' : ''}${mono ? 'm' : ''}/${text}`,
+      { font } = this;
+    if (font && !fontIds.has(font)) fontIds.set(font, ++fontCount);
+    const face = font ? fontIds.get(font) : `${bold ? 'b' : ''}${mono ? 'm' : ''}`,
+      key = `${size}/${width}/${face}/${text}`,
       hit = broken.get(key);
     if (hit) return hit;
     const lines: string[] = [];
@@ -691,7 +750,7 @@ export class Surface {
       for (const word of paragraph.split(' ')) {
         const longer: string = line === null ? word : `${line} ${word}`;
         // a word that does not fit even on a line of its own stays on it, with its indentation
-        if (!line?.trim() || this.lineWidth(longer, size) <= width) line = longer;
+        if (!line?.trim() || this.lineMetrics(longer, size).w <= width) line = longer;
         else {
           lines.push(line);
           line = word;
@@ -708,8 +767,12 @@ export class Surface {
     return this.print(`${value}\n`);
   }
 
-  /** The box `print` would cover from `x, y`, which default to the cursor. */
+  /**
+   * The box `print` would cover from `x, y`, which default to the cursor. With a font given to
+   * `setFont` it is the box of the lit pixels, as in Adafruit GFX.
+   */
   getTextBounds(value: unknown, x = this.cursorX, y = this.cursorY): Bounds {
+    if (this.font) return this.inkBounds(this.font, String(value), x, y);
     let right = x,
       bottom = y;
     let left = x;
@@ -721,6 +784,26 @@ export class Surface {
     return { x: left, y, w: right - left, h: bottom - y };
   }
 
+  private inkBounds(font: GFXfont, text: string, x: number, y: number): Bounds {
+    const size = this.textSize;
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity;
+    this.layout(text, x, y, (ch, cx, cy) => {
+      const glyph = gfxGlyph(font, ch)!;
+      cx = Math.round(cx) + glyph[4] * size;
+      cy = Math.round(cy) + glyph[5] * size;
+      gfxRuns(font, glyph, (column, row, length) => {
+        left = Math.min(left, cx + column * size);
+        top = Math.min(top, cy + row * size);
+        right = Math.max(right, cx + (column + length) * size);
+        bottom = Math.max(bottom, cy + (row + 1) * size);
+      });
+    });
+    return right < left ? { x, y, w: 0, h: 0 } : { x: left, y: top, w: right - left, h: bottom - top };
+  }
+
   /** Places every character, breaking lines; returns where the next one would go. */
   private layout(
     text: string,
@@ -730,23 +813,25 @@ export class Surface {
     size = this.textSize,
     wrap = this.textWrap,
   ): [number, number] {
-    const { bold = false, mono = false } = this.textStyle;
+    const { bold = false, mono = false } = this.textStyle,
+      { font } = this;
     // a letter and its accent may come apart, as in the names of files on macOS
     for (let ch of text.replace(/\P{M}\p{M}+/gu, (letter) => letter.normalize('NFC'))) {
       if (ch === '\r') continue;
       if (ch === '\n') {
         x = 0;
-        y += LINE * size;
+        y += this.lineBox(size);
         continue;
       }
-      ch = drawable(ch);
+      ch = font ? gfxDrawable(font, ch) : drawable(ch);
       if (!ch) continue;
       // only the ink has to fit: the space after it may hang over the edge
-      if (wrap && x > 0 && x + this.glyphWidth(ch, size) > this.width - this.originX) {
+      const ink = wrap && x > 0 ? this.glyphWidth(ch, size) : 0;
+      if (ink && x + ink > this.width - this.originX) {
         x = 0;
-        y += LINE * size;
+        y += this.lineBox(size);
       }
-      const advanced = advanceOf(ch, bold, mono) * size;
+      const advanced = (font ? gfxGlyph(font, ch)![3] : advanceOf(ch, bold, mono)) * size;
       visit(ch, x, y, advanced);
       x += advanced;
     }
@@ -755,6 +840,7 @@ export class Surface {
 
   /** One character in the current text style; the cursor does not move. */
   drawChar(x: number, y: number, ch: string, color: Color = WHITE, size = 1): this {
+    if (this.font) return this.drawGlyph(this.font, x, y, ch, color, textScale(size));
     const { bold = false, mono = false } = this.textStyle;
     ch = drawable(ch);
     if (!ch) return this;
@@ -768,6 +854,22 @@ export class Surface {
     if (left >= k.x1 || top >= k.y1 || left + m.w <= k.x0 || top + m.h <= k.y0) return this;
     for (let i = 0; i < m.runs.length; i += 3)
       this.drawFastHLine(x + m.runs[i], y + m.runs[i + 1], m.runs[i + 2], color);
+    return this;
+  }
+
+  private drawGlyph(font: GFXfont, x: number, y: number, ch: string, color: Color, size: number): this {
+    const found = gfxGlyph(font, gfxDrawable(font, ch));
+    if (!found) return this;
+    const [, width, height, , xOffset, yOffset] = found;
+    x = Math.round(x) + xOffset * size;
+    y = Math.round(y) + yOffset * size;
+    const k = this.clip,
+      left = x + this.originX,
+      top = y + this.originY;
+    if (left >= k.x1 || top >= k.y1 || left + width * size <= k.x0 || top + height * size <= k.y0) return this;
+    gfxRuns(font, found, (column, row, length) =>
+      this.fillRect(x + column * size, y + row * size, length * size, size, color),
+    );
     return this;
   }
 }

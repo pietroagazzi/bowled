@@ -47,6 +47,32 @@ oled.loop((time) => {
   `/formats` to export pictures to real displays, and `/space`, a small 3D
   renderer (experimental).
 
+## Text alignment
+
+`drawText` takes an `align` option: `left` (the default), `center` or `right`.
+It says which part of each line is at `x`.
+
+```ts
+oled.drawText('Title', oled.width / 2, 0, { align: 'center' });
+oled.drawText(score, oled.width, 0, { align: 'right' });
+```
+
+## Fonts
+
+Bowled supports Adafruit GFX fonts in addition to its built-in font. It does not
+include any: use a `.h` file from the library's `Fonts` folder or create one
+with `fontconvert`. Check the font's license before use.
+
+```ts
+import { parseGFXFont } from '@agazzipietro/bowled/formats';
+
+const source = await (await fetch('FreeSans9pt7b.h')).text();
+
+oled.setFont(parseGFXFont(source));
+oled.setCursor(0, 16).print('Hello');
+oled.setFont(); // back to the built-in font
+```
+
 ## How it works
 
 ### The framebuffer
@@ -87,11 +113,6 @@ of the buffer as they are.
 
 Large panels that animate on every frame are the heaviest case. Their frame
 times have not been measured.
-
-## Open points
-
-- **Dots:** pixels are solid squares. Round dots are not supported.
-- **Gaps:** there is no space between pixels, and no option to add one.
 
 ## Development
 

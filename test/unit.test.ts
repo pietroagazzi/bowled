@@ -378,3 +378,15 @@ test('a frame of a sprite sheet is cut at the edges of the sheet, at any scale',
   assert.deepEqual(copy(-1, 2), [1, 1, 10, 10, 20, 20]);
   assert.deepEqual(copy(0, 2, 20), [10, 10, 1, 1, 30, 30]);
 });
+
+test('drawText aligns every line on x', () => {
+  const draw = (text: string, x: number, align?: 'left' | 'center' | 'right') =>
+      new Surface(64, 24).drawText(text, x, 0, { align }).buffer,
+    { w } = new Surface().measureText('Hi'),
+    { w: narrow } = new Surface().measureText('l');
+  assert.deepEqual(draw('Hi', 5, 'left'), draw('Hi', 5));
+  assert.deepEqual(draw('Hi', 64, 'right'), draw('Hi', 64 - w));
+  assert.deepEqual(draw('Hi', 32, 'center'), draw('Hi', 32 - (w >> 1)));
+  const lines = new Surface(64, 24).drawText('Hi', 64 - w, 0).drawText('l', 64 - narrow, 12);
+  assert.deepEqual(draw('Hi\nl', 64, 'right'), lines.buffer);
+});
