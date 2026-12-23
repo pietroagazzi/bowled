@@ -8,6 +8,7 @@ await build({
   entryPoints: {
     index: 'src/index.ts',
     interact: 'src/interact/index.ts',
+    input: 'src/input/index.ts',
     motion: 'src/motion/index.ts',
     scroll: 'src/scroll/index.ts',
     formats: 'src/formats/index.ts',
@@ -28,6 +29,7 @@ const kb = (n) => `${(n / 1024).toFixed(1).padStart(6)} KiB`;
 // what is imported on its own has a budget of its own
 const OPTIONAL = {
   'interact.js': 2 * 1024,
+  'input.js': 2 * 1024,
   'motion.js': 2 * 1024,
   'scroll.js': 1024,
   'formats.js': 4 * 1024,

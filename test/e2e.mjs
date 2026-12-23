@@ -10,7 +10,9 @@ const engine = process.env.BOWLED_ENGINE ?? 'chromium';
 const bundle = (
   await build({
     stdin: {
-      contents: ['index', 'interact/index', 'scroll/index'].map((entry) => `export * from './${entry}.ts';`).join('\n'),
+      contents: ['index', 'input/index', 'interact/index', 'scroll/index']
+        .map((entry) => `export * from './${entry}.ts';`)
+        .join('\n'),
       resolveDir: fileURLToPath(new URL('../src', import.meta.url)),
     },
     bundle: true,
@@ -1009,6 +1011,88 @@ await test('zones that are destroyed let go of what is under the pointer', async
   });
   await page.mouse.move(20, 20);
   assert.deepEqual(await page.evaluate(() => (zones.destroy(), log)), ['enter', 'leave']);
+});
+
+await test('keys are read on the focused panel only, and let go when it loses the focus', async (page) => {
+  await page.evaluate(() => {
+    window.oled = lib.createBowled('#panel');
+    window.keys = lib.createKeys(oled);
+    window.log = [];
+    for (const type of ['down', 'up']) keys.on(type, (code) => log.push(`${type} ${code}`));
+    window.prevented = [];
+    addEventListener('keydown', (e) => prevented.push(e.defaultPrevented));
+  });
+  await page.keyboard.press('ArrowLeft');
+  assert.deepEqual(await page.evaluate(() => [log, prevented.splice(0)]), [[], [false]]);
+  await page.evaluate(() => oled.canvas.focus());
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.down('a');
+  assert.deepEqual(await page.evaluate(() => [...keys.down]), ['ArrowLeft', 'KeyA']);
+  assert.deepEqual(await page.evaluate(() => prevented.splice(0)), [true, true, false]);
+  await page.evaluate(() => oled.canvas.blur());
+  assert.deepEqual(await page.evaluate(() => [log, keys.down.size]), [
+    ['down ArrowLeft', 'down KeyA', 'up ArrowLeft', 'up KeyA'],
+    0,
+  ]);
+  const after = await page.evaluate(() => (keys.destroy(), oled.canvas.getAttribute('tabindex')));
+  assert.equal(after, null);
+});
+
+await test('each touch is followed on its own, and the pointer is as before', async (page) => {
+  const r = await page.evaluate(() => {
+    const oled = lib.createBowled('#panel', { pitch: 4 }),
+      touches = lib.createTouches(oled),
+      log = [],
+      box = oled.canvas.getBoundingClientRect();
+    for (const type of ['down', 'move', 'up']) touches.on(type, (t) => log.push([type, t.id, t.x, t.y]));
+    // Synthetic touches have no native pointer to capture.
+    oled.canvas.setPointerCapture = () => {};
+    const send = (type, pointerId, x, buttons = 1) =>
+      oled.canvas.dispatchEvent(
+        new PointerEvent(type, { pointerType: 'touch', pointerId, buttons, clientX: box.left + x, clientY: box.top }),
+      );
+    send('pointerdown', 3, 40);
+    send('pointerdown', 5, 80);
+    const [first] = touches.all;
+    send('pointermove', 3, 120);
+    const both = touches.all.map((t) => [t.id, t.x]),
+      live = first.x,
+      down = oled.pointer.down,
+      action = oled.canvas.style.touchAction;
+    send('pointerup', 3, 120, 0);
+    send('pointercancel', 5, 80, 0);
+    const left = touches.all.length;
+    touches.destroy();
+    return { log, both, live, down, action, left, after: oled.canvas.style.touchAction };
+  });
+  assert.deepEqual(r, {
+    log: [
+      ['down', 3, 10, 0],
+      ['down', 5, 20, 0],
+      ['move', 3, 30, 0],
+      ['up', 3, 30, 0],
+      ['up', 5, 20, 0],
+    ],
+    both: [
+      [3, 30],
+      [5, 20],
+    ],
+    live: 30,
+    down: true,
+    action: 'none',
+    left: 0,
+    after: '',
+  });
+});
+
+await test('touches that pan leave the page scrolling under a finger', async (page) => {
+  const action = await page.evaluate(() => {
+    const oled = lib.createBowled('#panel');
+    lib.createTouches(oled, { pans: true });
+    return oled.canvas.style.touchAction;
+  });
+  assert.equal(action, '');
 });
 
 await browser.close();

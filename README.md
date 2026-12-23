@@ -43,9 +43,9 @@ oled.loop((time) => {
 - A panel on a 2D canvas, which is not repainted while the picture stays the
   same.
 - Separate imports, which cost nothing unless you use them: `/interact` for the
-  pointer, `/scroll` for scrolling pages, `/motion` for tweens and transitions,
-  `/formats` to export pictures to real displays, and `/space`, a small 3D
-  renderer (experimental).
+  pointer, `/input` for keys and multi-touch, `/scroll` for scrolling pages,
+  `/motion` for tweens and transitions, `/formats` to export pictures to real
+  displays, and `/space`, a small 3D renderer (experimental).
 
 ## Text alignment
 
@@ -56,6 +56,21 @@ It says which part of each line is at `x`.
 oled.drawText('Title', oled.width / 2, 0, { align: 'center' });
 oled.drawText(score, oled.width, 0, { align: 'right' });
 ```
+
+## Keys and touches
+
+`/input` gives each a state to read in `loop()`, and `on` for when it changes.
+
+```ts
+import { createKeys, createTouches } from '@agazzipietro/bowled/input';
+
+const keys = createKeys(oled); // keys.down.has('ArrowLeft')
+const touches = createTouches(oled); // touches.all
+
+keys.on('down', (code) => code === 'Space' && jump());
+```
+
+Keys are read only while the panel has the focus, which a click on it gives.
 
 ## Fonts
 
