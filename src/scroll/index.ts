@@ -51,7 +51,7 @@ export function createScroll(panel: Bowled, { zones }: { zones?: Zones } = {}): 
   const before = document.body.style.height,
     off: (() => void)[] = [];
   let scenes: Scene[] = [],
-    anchors: Record<string, () => number> = {},
+    anchors = new Map<string, () => number>(),
     arranged: (() => void) | undefined;
 
   const row = () => Math.round(scrollY / panel.pitch);
@@ -70,12 +70,24 @@ export function createScroll(panel: Bowled, { zones }: { zones?: Zones } = {}): 
   };
 
   const visit = (name: string) => {
-    if (anchors[name]) scrollTo(0, anchors[name]() * panel.pitch);
+    const place = anchors.get(name);
+    if (place) scrollTo(0, place() * panel.pitch);
+  };
+
+  /** The name in the address, which the browser may have escaped. */
+  const named = () => {
+    const raw = location.hash.slice(1);
+    if (anchors.has(raw)) return raw;
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
   };
 
   /** Goes to the name in the address, and marks the entry of the history as seen. */
   const arrive = () => {
-    visit(location.hash.slice(1));
+    visit(named());
     if (history.state === null) history.replaceState({}, '');
   };
 
@@ -86,19 +98,19 @@ export function createScroll(panel: Bowled, { zones }: { zones?: Zones } = {}): 
 
   const clear = () => {
     off.splice(0).forEach((stop) => stop());
-    anchors = {};
+    anchors.clear();
   };
 
   return {
     get row() {
       return row();
     },
-    start(named, options = {}) {
+    start(list, options = {}) {
       clear();
-      scenes = Object.values(named);
+      scenes = Object.values(list);
       arranged = options.arranged;
-      for (const [name, scene] of Object.entries(named)) anchors[name] = () => scene.top;
-      Object.assign(anchors, options.anchors);
+      for (const [name, scene] of Object.entries(list)) anchors.set(name, () => scene.top);
+      for (const [name, place] of Object.entries(options.anchors ?? {})) anchors.set(name, place);
       layout();
       off.push(panel.on('resize', layout));
       addEventListener('hashchange', follow);
@@ -124,13 +136,16 @@ export function createScroll(panel: Bowled, { zones }: { zones?: Zones } = {}): 
       zones?.update();
       const scroll = row(),
         dt = Math.min(delta, 50) / 1000;
-      for (const scene of scenes) {
-        const { top, height } = scene;
-        if (top + height <= scroll || top >= scroll + panel.height) continue;
-        panel.setOrigin(0, top - scroll).setClip(0, 0, panel.width, height);
-        scene.draw(time, dt, scroll - top);
+      try {
+        for (const scene of scenes) {
+          const { top, height } = scene;
+          if (top + height <= scroll || top >= scroll + panel.height) continue;
+          panel.setOrigin(0, top - scroll).setClip(0, 0, panel.width, height);
+          scene.draw(time, dt, scroll - top);
+        }
+      } finally {
+        panel.setOrigin(0, 0).clearClip();
       }
-      panel.setOrigin(0, 0).clearClip();
     },
     destroy() {
       clear();

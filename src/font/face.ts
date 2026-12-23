@@ -1,22 +1,12 @@
-import { LINE, MISSING, advance, bearing, glyph, embolden, onGlyphChange, type Glyph, type Drawn } from './glyphs.ts';
+import { LINE, MISSING, advance, bearing, embolden, glyph, onGlyphChange, type Drawn, type Glyph } from './glyphs.ts';
 
 /** A scaled glyph as horizontal runs, three numbers each: column, row and length. */
 export interface Mask {
   w: number;
-  top: number;
-  bottom: number;
+  h: number;
   /** Columns more when every character is as wide as the widest. */
   bx: number;
   runs: number[];
-}
-
-/** What text needs to know about a font, in cells at size 1. */
-export interface Face {
-  readonly line: number;
-  /** What is drawn for a character, or an empty string for nothing. */
-  drawable(ch: string): string;
-  advance(ch: string, bold: boolean, mono: boolean): number;
-  mask(ch: string, scale: number, bold: boolean): Mask;
 }
 
 const unseen = /^\p{Default_Ignorable_Code_Point}*$/u;
@@ -34,7 +24,7 @@ function toMask({ w, data }: Drawn, bx: number): Mask {
       runs.push(from, y, x - from);
     }
   // A digit need not reach the right edge of its fixed width. Keep the width of spaces.
-  return { w: right || w, top: 0, bottom: h, bx, runs };
+  return { w: right || w, h, bx, runs };
 }
 
 /** Each pixel as a solid block of `scale × scale`. */
@@ -50,7 +40,7 @@ function enlarge(lit: (x: number, y: number) => boolean, cols: number, rows: num
 }
 
 /** The 5×7 bitmap, with bold derived from it by rule. */
-function builtinMask(g: Glyph, scale: number, bold: boolean): Mask {
+function makeMask(g: Glyph, scale: number, bold: boolean): Mask {
   if (scale === 1 && bold && g.bold) {
     const w = g.w + 1,
       data = new Uint8Array(w * LINE);
@@ -66,36 +56,27 @@ function builtinMask(g: Glyph, scale: number, bold: boolean): Mask {
   return toMask(d, bearing(g, true) * scale);
 }
 
-/** Masks are worked out once, however many times a character is drawn. */
-function cached(make: Face['mask']): { mask: Face['mask']; clear(): void } {
-  const masks = new Map<string, Mask>();
-  return {
-    mask(ch, scale, bold) {
-      const key = ch + scale + (bold ? 'b' : '');
-      let hit = masks.get(key);
-      if (!hit) {
-        hit = make(ch, scale, bold);
-        if (masks.size > 4000) masks.clear();
-        masks.set(key, hit);
-      }
-      return hit;
-    },
-    clear: () => masks.clear(),
-  };
+const masks = new Map<string, Mask>();
+onGlyphChange(() => masks.clear());
+
+/** The mask of a `drawable` character, worked out once however many times it is drawn. */
+export function mask(ch: string, scale: number, bold: boolean): Mask {
+  const key = ch + scale + (bold ? 'b' : '');
+  let hit = masks.get(key);
+  if (!hit) {
+    hit = makeMask(glyph(ch)!, scale, bold);
+    if (masks.size > 4000) masks.clear();
+    masks.set(key, hit);
+  }
+  return hit;
 }
 
-const builtinMasks = cached((ch, scale, bold) => builtinMask(glyph(ch)!, scale, bold));
-onGlyphChange(builtinMasks.clear);
+/** What is drawn for a character: a box if the font lacks it, an empty string if it is not meant to be seen. */
+export function drawable(ch: string): string {
+  if (glyph(ch)) return ch;
+  if (/^\p{Zs}$/u.test(ch)) return ' ';
+  return unseen.test(ch) ? '' : MISSING;
+}
 
-/** The face of the built-in font. */
-export const face: Face = {
-  line: LINE,
-  // a box if the font lacks it, nothing if it is not meant to be seen
-  drawable(ch) {
-    if (glyph(ch)) return ch;
-    if (/^\p{Zs}$/u.test(ch)) return ' ';
-    return unseen.test(ch) ? '' : MISSING;
-  },
-  advance: (ch, bold, mono) => advance(glyph(ch)!, bold, mono),
-  mask: builtinMasks.mask,
-};
+/** Columns from a `drawable` character to the next, at size 1. */
+export const advanceOf = (ch: string, bold: boolean, mono: boolean): number => advance(glyph(ch)!, bold, mono);

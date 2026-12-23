@@ -13,9 +13,10 @@ export interface PackOptions {
 
 /** Whether each pixel of the region is on, on a display of one bit. */
 function bits(surface: Surface, { threshold = 128, dither = false, region }: PackOptions) {
-  const { x, y, w, h } = region ?? { x: 0, y: 0, w: surface.width, h: surface.height },
+  const w = Math.round(region?.w ?? surface.width),
+    h = Math.round(region?.h ?? surface.height),
     // the whole surface is the whole buffer, wherever its origin is
-    light = region ? surface.getPixels(x, y, w, h) : surface.buffer;
+    light = region ? surface.getPixels(region.x, region.y, w, h) : surface.buffer;
   return {
     w,
     h,

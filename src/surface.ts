@@ -1,5 +1,5 @@
-import { onGlyphChange } from './font/glyphs.ts';
-import { face } from './font/face.ts';
+import { LINE, boldBy, onGlyphChange } from './font/glyphs.ts';
+import { advanceOf, drawable, mask } from './font/face.ts';
 import { INVERSE, WHITE, type Color } from './color.ts';
 import { rasterize, type ImageStyle } from './image.ts';
 import type { Space } from './space/space.ts';
@@ -98,9 +98,9 @@ export class Surface {
 
   /** Gives the buffer a new size, blank. */
   protected allocate(width: number, height: number): void {
-    this.width = width;
-    this.height = height;
-    this.buffer = lightBuffer(width * height);
+    this.width = Math.max(0, Math.round(width));
+    this.height = Math.max(0, Math.round(height));
+    this.buffer = lightBuffer(this.width * this.height);
     this.clearClip();
   }
 
@@ -160,7 +160,15 @@ export class Surface {
   }
 
   /** Copies an area of the buffer, one byte per pixel, row by row: what `drawPixels` puts back. 0 outside the buffer. */
-  getPixels(x: number, y: number, w: number, h: number, out = new Uint8Array(w * h)): Uint8Array {
+  getPixels(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    out = new Uint8Array(Math.round(w) * Math.round(h)),
+  ): Uint8Array {
+    w = Math.round(w);
+    h = Math.round(h);
     x = Math.round(x) + this.originX;
     y = Math.round(y) + this.originY;
     const x0 = Math.max(0, -x),
@@ -382,7 +390,7 @@ export class Surface {
     color: Color = WHITE,
     background?: Color,
   ): this {
-    return this.bits(x, y, bitmap, w, h, (i) => 128 >> (i & 7), color, background);
+    return this.bits(x, y, bitmap, w, h, 7, color, background);
   }
 
   /** Like `drawBitmap`, for XBM files: the leftmost pixel is in the lowest bit. */
@@ -395,19 +403,22 @@ export class Surface {
     color: Color = WHITE,
     background?: Color,
   ): this {
-    return this.bits(x, y, bitmap, w, h, (i) => 1 << (i & 7), color, background);
+    return this.bits(x, y, bitmap, w, h, 0, color, background);
   }
 
+  /** `flip` is 7 when the leftmost pixel is in the highest bit, 0 when it is in the lowest. */
   private bits(
     x: number,
     y: number,
     bitmap: ArrayLike<number>,
     w: number,
     h: number,
-    bit: (i: number) => number,
+    flip: number,
     color: Color,
     background?: Color,
   ): this {
+    w = Math.round(w);
+    h = Math.round(h);
     if (!Number.isSafeInteger(w)) return this;
     x = Math.round(x);
     y = Math.round(y);
@@ -416,17 +427,23 @@ export class Surface {
       right = Math.min(w, this.clip.x1 - this.originX - x),
       [from, to] = this.visible(y, h);
     if (right <= left) return this;
-    for (let j = from; j < to; j++)
-      for (let i = left; i < right; i++) {
-        const on = bitmap[j * stride + Math.floor(i / 8)] & bit(i);
-        if (on) this.drawPixel(x + i, y + j, color);
-        else if (background !== undefined) this.drawPixel(x + i, y + j, background);
+    for (let j = from; j < to; j++) {
+      const lit = (i: number) => (bitmap[j * stride + Math.floor(i / 8)] >> ((i & 7) ^ flip)) & 1;
+      // neighbours alike are drawn as one run
+      for (let i = left, end; i < right; i = end) {
+        const on = lit(i);
+        for (end = i + 1; end < right && lit(end) === on;) end++;
+        const paint = on ? color : background;
+        if (paint !== undefined) this.drawFastHLine(x + i, y + j, end - i, paint);
       }
+    }
     return this;
   }
 
   /** Copies a picture of plain light levels, one byte per pixel, row by row. */
   drawPixels(x: number, y: number, w: number, h: number, light: Uint8Array): this {
+    w = Math.round(w);
+    h = Math.round(h);
     x = Math.round(x) + this.originX;
     y = Math.round(y) + this.originY;
     const k = this.clip,
@@ -441,44 +458,40 @@ export class Surface {
   /** Copies another surface, black included unless `key` leaves it out. */
   drawSurface(source: Surface, x: number, y: number, options: SurfaceOptions = {}): this {
     const scale = Math.max(1, Math.round(options.scale ?? 1)),
-      { angle = 0, key, alpha = 255, blend = 'copy', from: part } = options;
-    if (angle || key !== undefined || alpha < 255 || blend !== 'copy' || part)
-      return this.compose(source, x, y, scale, options);
-    const { width: w, height: h } = source,
-      { buffer: to, width, clip: k } = this,
+      { angle = 0, key, alpha = 255, blend = 'copy' } = options,
+      part = partOf(source, options.from);
+    if (angle || alpha < 255 || blend !== 'copy') return this.compose(source, x, y, scale, part, options);
+    const { buffer: to, width, clip: k } = this,
       // a surface drawn on itself must be read as it was
       from = source === this ? source.buffer.slice() : source.buffer;
-    if (scale === 1) return this.drawPixels(x, y, w, h, from);
     x = Math.round(x) + this.originX;
     y = Math.round(y) + this.originY;
-    const x0 = Math.max(k.x0, x),
-      x1 = Math.min(k.x1, x + w * scale),
-      y0 = Math.max(k.y0, y),
-      y1 = Math.min(k.y1, y + h * scale);
+    // what the part has outside the source is not copied
+    const x0 = Math.max(k.x0, x + Math.max(0, -part.x) * scale),
+      x1 = Math.min(k.x1, x + Math.min(part.w, source.width - part.x) * scale),
+      y0 = Math.max(k.y0, y + Math.max(0, -part.y) * scale),
+      y1 = Math.min(k.y1, y + Math.min(part.h, source.height - part.y) * scale);
     if (x1 <= x0) return this;
     for (let j = y0; j < y1; j++) {
-      const row = j * width;
-      if (j > y0 && (j - y) % scale) {
-        to.copyWithin(row + x0, row - width + x0, row - width + x1);
-        continue;
-      }
-      const line = Math.floor((j - y) / scale) * w;
-      for (let i = x0; i < x1; i++) to[row + i] = from[line + Math.floor((i - x) / scale)];
+      const row = j * width,
+        line = (Math.floor((j - y) / scale) + part.y) * source.width + part.x;
+      if (key !== undefined)
+        for (let i = x0; i < x1; i++) {
+          const light = from[line + Math.floor((i - x) / scale)];
+          if (light !== key) to[row + i] = light;
+        }
+      else if (scale === 1) to.set(from.subarray(line + x0 - x, line + x1 - x), row + x0);
+      else if (j > y0 && (j - y) % scale) to.copyWithin(row + x0, row - width + x0, row - width + x1);
+      else for (let i = x0; i < x1; i++) to[row + i] = from[line + Math.floor((i - x) / scale)];
     }
     return this;
   }
 
   /** A copy that is turned or mixed: each pixel it covers looks up where it comes from. */
-  private compose(source: Surface, x: number, y: number, scale: number, options: SurfaceOptions): this {
-    const { angle = 0, key, alpha = 255, blend = 'copy' } = options,
-      region = options.from ?? { x: 0, y: 0, w: source.width, h: source.height },
-      part = {
-        x: Math.round(region.x),
-        y: Math.round(region.y),
-        w: Math.round(region.w),
-        h: Math.round(region.h),
-      },
-      from = source === this ? source.buffer.slice() : source.buffer,
+  private compose(source: Surface, x: number, y: number, scale: number, part: Bounds, options: SurfaceOptions): this {
+    const { angle = 0, key, alpha = 255, blend = 'copy' } = options;
+    if (alpha <= 0) return this;
+    const from = source === this ? source.buffer.slice() : source.buffer,
       mix = BLENDS[blend],
       { buffer: to, width, clip: k } = this,
       cos = Math.cos(angle),
@@ -503,7 +516,6 @@ export class Surface {
         const s = v * source.width + u,
           light = from[s];
         if (light === key) continue;
-        if (alpha <= 0) continue;
         const p = j * width + i,
           under = to[p];
         to[p] = under + ((mix(under, light) - under) * Math.min(255, alpha)) / 255 + 0.5;
@@ -527,6 +539,11 @@ export class Surface {
     const { width, height, ...style } = options;
     const w = Math.round(width ?? (height === undefined ? sw : Math.max(1, (height * sw) / sh))),
       h = Math.round(height ?? (width === undefined ? sh : Math.max(1, (width * sh) / sw)));
+    const k = this.clip,
+      left = Math.round(x) + this.originX,
+      top = Math.round(y) + this.originY;
+    // resizing a picture is slow: not for one that is out of sight
+    if (left >= k.x1 || top >= k.y1 || left + w <= k.x0 || top + h <= k.y0) return this;
     const pixels = rasterize(source, sw, sh, w, h, {
       dither: 'floyd',
       levels: 16,
@@ -609,7 +626,7 @@ export class Surface {
   }
 
   private put(ch: string, x: number, y: number, advanced: number, color: Color, size: number): void {
-    if (this.textBackground !== null) this.fillRect(x, y, advanced, face.line * size, this.textBackground);
+    if (this.textBackground !== null) this.fillRect(x, y, advanced, LINE * size, this.textBackground);
     this.drawChar(x, y, ch, color, size);
   }
 
@@ -617,7 +634,7 @@ export class Surface {
   drawText(value: unknown, x: number, y: number, options: TextOptions = {}): this {
     const { width = Infinity, color = this.textColor } = options,
       size = textScale(options.size ?? this.textSize),
-      { lineHeight = face.line * size } = options;
+      { lineHeight = LINE * size } = options;
     x = Math.round(x);
     for (const line of this.lines(String(value), width, size)) {
       this.layout(line, x, Math.round(y), (ch, cx, cy, w) => this.put(ch, cx, cy, w, color, size), size, false);
@@ -629,13 +646,37 @@ export class Surface {
   /** The size `drawText` would take, without the space after the last letter of a line. */
   measureText(value: unknown, options: TextLayout = {}): { w: number; h: number } {
     const size = textScale(options.size ?? this.textSize),
-      { width = Infinity, lineHeight = face.line * size } = options,
+      { width = Infinity, lineHeight = LINE * size } = options,
       lines = this.lines(String(value), width, size);
     return { w: Math.max(...lines.map((line) => this.lineWidth(line, size))), h: lines.length * lineHeight };
   }
 
   private lineWidth(line: string, size: number): number {
-    return Math.max(0, this.layout(line, 0, 0, () => undefined, size, false)[0] - size);
+    let last = '',
+      left = 0;
+    this.layout(
+      line,
+      0,
+      0,
+      (ch, x) => {
+        last = ch;
+        left = x;
+      },
+      size,
+      false,
+    );
+    if (!last) return 0;
+    const { bold = false, mono = false } = this.textStyle,
+      // the whole cell even if the ink is narrower, or a counter would jump at every 1
+      cell = (advanceOf(last, false, mono) - 1) * size + (bold ? boldBy(size) : 0);
+    return left + Math.max(cell, this.glyphWidth(last, size));
+  }
+
+  /** From the cursor to the right edge, including any stroke that runs into the spacing. */
+  private glyphWidth(ch: string, size: number): number {
+    const { bold = false, mono } = this.textStyle,
+      m = mask(ch, size, bold);
+    return (mono ? m.bx : 0) + m.w;
   }
 
   private lines(text: string, width: number, size: number): string[] {
@@ -675,7 +716,7 @@ export class Surface {
     this.layout(String(value), x, y, (_, cx, cy, advanced) => {
       left = Math.min(left, cx);
       right = Math.max(right, cx + advanced);
-      bottom = Math.max(bottom, cy + face.line * this.textSize);
+      bottom = Math.max(bottom, cy + LINE * this.textSize);
     });
     return { x: left, y, w: right - left, h: bottom - y };
   }
@@ -695,20 +736,17 @@ export class Surface {
       if (ch === '\r') continue;
       if (ch === '\n') {
         x = 0;
-        y += face.line * size;
+        y += LINE * size;
         continue;
       }
-      ch = face.drawable(ch);
+      ch = drawable(ch);
       if (!ch) continue;
       // only the ink has to fit: the space after it may hang over the edge
-      if (wrap && x > 0) {
-        const mask = face.mask(ch, size, bold);
-        if (x + (mono ? mask.bx : 0) + mask.w > this.width - this.originX) {
-          x = 0;
-          y += face.line * size;
-        }
+      if (wrap && x > 0 && x + this.glyphWidth(ch, size) > this.width - this.originX) {
+        x = 0;
+        y += LINE * size;
       }
-      const advanced = face.advance(ch, bold, mono) * size;
+      const advanced = advanceOf(ch, bold, mono) * size;
       visit(ch, x, y, advanced);
       x += advanced;
     }
@@ -718,21 +756,29 @@ export class Surface {
   /** One character in the current text style; the cursor does not move. */
   drawChar(x: number, y: number, ch: string, color: Color = WHITE, size = 1): this {
     const { bold = false, mono = false } = this.textStyle;
-    ch = face.drawable(ch);
+    ch = drawable(ch);
     if (!ch) return this;
     size = textScale(size);
-    const m = face.mask(ch, size, bold);
+    const m = mask(ch, size, bold);
     x = Math.round(x) + (mono ? m.bx : 0);
     y = Math.round(y);
     const k = this.clip,
       left = x + this.originX,
       top = y + this.originY;
-    if (left >= k.x1 || top + m.top >= k.y1 || left + m.w <= k.x0 || top + m.bottom <= k.y0) return this;
+    if (left >= k.x1 || top >= k.y1 || left + m.w <= k.x0 || top + m.h <= k.y0) return this;
     for (let i = 0; i < m.runs.length; i += 3)
       this.drawFastHLine(x + m.runs[i], y + m.runs[i + 1], m.runs[i + 2], color);
     return this;
   }
 }
+
+/** The part of a surface to copy, in whole pixels: all of it by default. */
+const partOf = ({ width, height }: Surface, { x, y, w, h }: Bounds = { x: 0, y: 0, w: width, h: height }): Bounds => ({
+  x: Math.round(x),
+  y: Math.round(y),
+  w: Math.round(w),
+  h: Math.round(h),
+});
 
 const textScale = (size: number): number => Math.max(1, Math.round(size));
 

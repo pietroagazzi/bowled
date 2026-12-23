@@ -105,6 +105,40 @@ await test(
   { dpr: 2 },
 );
 
+await test('a fixed resolution honours a pitch inherited from a getter', async (page) => {
+  const r = await page.evaluate(() => {
+    class Options {
+      width = 100;
+      height = 50;
+      get pitch() {
+        return 3;
+      }
+    }
+    const oled = lib.createBowled('#panel', new Options());
+    return [oled.pitch, getComputedStyle(oled.canvas).position];
+  });
+  assert.deepEqual(r, [3, 'static']);
+});
+
+await test('a pitch from a getter is read again when the container changes size', async (page) => {
+  const r = await page.evaluate(async () => {
+    const panel = document.querySelector('#panel'),
+      oled = lib.createBowled(panel, {
+        get pitch() {
+          return panel.clientWidth <= 200 ? 2 : 4;
+        },
+      }),
+      before = [oled.pitch, oled.width];
+    panel.style.width = '200px';
+    await tick(5);
+    return [before, [oled.pitch, oled.width]];
+  });
+  assert.deepEqual(r, [
+    [4, 100],
+    [2, 100],
+  ]);
+});
+
 await test('without a container the panel fills the page, and only adds a canvas', async (page) => {
   const r = await page.evaluate(() => {
     const oled = lib.createBowled();
@@ -863,6 +897,118 @@ await test('loops wait while the panel is out of sight, unless told not to', asy
   assert.ok(r.later[1] > r.away[1]);
   assert.ok(r.back[0] > r.later[0]);
   assert.ok(r.longest < 200, 'the wait is not one long frame');
+});
+
+await test('a container that is hidden for a while keeps its picture', async (page) => {
+  const r = await page.evaluate(async () => {
+    const div = document.querySelector('#panel'),
+      oled = lib.createBowled(div),
+      state = () => [oled.width, oled.height, oled.buffer.every((v) => v === 255)];
+    oled.fillScreen().display();
+    div.style.display = 'none';
+    await tick();
+    const hidden = state();
+    div.style.display = '';
+    await tick();
+    const back = state();
+    div.style.width = '200px';
+    await tick();
+    return { hidden, back, resized: state(), seen: seen(oled, 40, 70) };
+  });
+  assert.deepEqual(r, { hidden: [100, 75, true], back: [100, 75, true], resized: [50, 75, true], seen: 255 });
+});
+
+await test('a resolution is made of whole pixels, one at least', async (page) => {
+  const r = await page.evaluate(() => {
+    const { width, height } = lib.createBowled('#panel', { width: 10.4, height: 3.6 }),
+      refused = [0, -1, NaN, Infinity].map((width) => {
+        try {
+          lib.createBowled('#panel', { width, height: 4 });
+        } catch (e) {
+          return e.name;
+        }
+      });
+    return { width, height, refused, canvases: document.querySelectorAll('canvas').length };
+  });
+  assert.deepEqual(r, { width: 10, height: 4, refused: Array(4).fill('RangeError'), canvases: 1 });
+});
+
+await test('any name in the address is safe, and one with accents is found', async (page) => {
+  const rows = await page.evaluate(() => {
+    const oled = lib.createBowled(document.body, { pitch: 4 }),
+      scroll = lib.createScroll(oled);
+    class Scene extends lib.Scene {
+      layout = () => 300;
+      draw() {}
+    }
+    const rows = [];
+    for (const hash of ['__proto__', 'toString', '%', 'città']) {
+      scrollTo(0, 0);
+      history.replaceState(null, '', `#${hash}`);
+      scroll.start({ uno: new Scene(), città: new Scene() });
+      rows.push(scroll.row);
+    }
+    return rows;
+  });
+  assert.deepEqual(rows, [0, 0, 0, 300]);
+});
+
+await test('scroll restores the origin and clip when a partially visible scene throws', async (page) => {
+  const r = await page.evaluate(() => {
+    const oled = lib.createBowled(document.body, { pitch: 4 }),
+      scroll = lib.createScroll(oled);
+    class Scene extends lib.Scene {
+      layout = () => 300;
+      draw() {
+        throw new Error(`origin ${oled.getOriginY()}`);
+      }
+    }
+    scroll.start({ first: new Scene(), second: new Scene() });
+    // Only the last 75 rows of the first scene are visible.
+    scrollTo(0, 225 * oled.pitch);
+    try {
+      scroll.draw(0, 16);
+    } catch (e) {
+      return {
+        error: e.message,
+        origin: oled.getOriginY(),
+        lit: oled.fillScreen().buffer.every((v) => v === 255),
+      };
+    }
+  });
+  assert.deepEqual(r, { error: 'origin -225', origin: 0, lit: true });
+});
+
+await test('leaving a zone can destroy all zones before the next one is entered', async (page) => {
+  await page.evaluate(() => {
+    window.calls = { leave: 0, enter: 0 };
+    window.zones = lib.createZones(lib.createBowled('#panel'));
+    zones.add({
+      x: 0,
+      y: 0,
+      w: 20,
+      h: 20,
+      leave() {
+        calls.leave++;
+        calls.cleared = zones.hovered === null;
+        zones.destroy();
+      },
+    });
+    zones.add({ x: 20, y: 0, w: 20, h: 20, enter: () => calls.enter++ });
+  });
+  await page.mouse.move(20, 20);
+  await page.mouse.move(100, 20);
+  assert.deepEqual(await page.evaluate(() => [calls, zones.hovered]), [{ leave: 1, enter: 0, cleared: true }, null]);
+});
+
+await test('zones that are destroyed let go of what is under the pointer', async (page) => {
+  await page.evaluate(() => {
+    window.log = [];
+    window.zones = lib.createZones(lib.createBowled('#panel'));
+    zones.add({ x: 0, y: 0, w: 50, h: 50, enter: () => log.push('enter'), leave: () => log.push('leave') });
+  });
+  await page.mouse.move(20, 20);
+  assert.deepEqual(await page.evaluate(() => (zones.destroy(), log)), ['enter', 'leave']);
 });
 
 await browser.close();

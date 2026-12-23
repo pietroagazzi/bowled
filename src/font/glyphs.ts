@@ -129,7 +129,7 @@ const cache = new Map<string, Glyph | null>();
 export function glyph(ch: string): Glyph | null {
   let g = cache.get(ch);
   if (g !== undefined) return g;
-  if (ch === ' ' || ch === '\t') g = glyph(' ');
+  if (ch === '\u00a0' || ch === '\t') g = glyph(' ');
   else {
     g = source(ch);
     if (g && /[\u2500-\u259f]/.test(ch)) g.join = true;
@@ -166,7 +166,7 @@ export interface Drawn {
 }
 
 /** Pixels that go right of a stroke when a glyph is emboldened. */
-const boldBy = (scale: number): number => Math.max(1, Math.round(scale * 0.25));
+export const boldBy = (scale: number): number => Math.max(1, Math.round(scale * 0.25));
 
 /**
  * Bold of a bitmap, by rule: every stroke is copied to its right, except where that would close a

@@ -74,7 +74,20 @@ export class Bowled extends Surface {
     const container = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
     if (!container) throw new Error(`Bowled: element not found for selector "${target}"`);
     this.container = container;
-    this.options = options;
+    const whole = (name: 'width' | 'height') => {
+      const n = options[name];
+      if (n === undefined) return n;
+      if (!(Math.round(n) >= 1 && n < Infinity)) throw new RangeError(`Bowled: "${name}" must be at least 1 pixel`);
+      return Math.round(n);
+    };
+    this.options = {
+      width: whole('width'),
+      height: whole('height'),
+      // read at every fit: a getter may answer differently once the window has changed
+      get pitch() {
+        return options.pitch;
+      },
+    };
     this.canvas = document.createElement('canvas');
     this.renderer = new Renderer(this.canvas);
     this.place();
@@ -276,6 +289,8 @@ export class Bowled extends Surface {
       body = container === document.body;
     const boxW = body ? document.documentElement.clientWidth : container.clientWidth,
       boxH = !body ? container.clientHeight : options.width === undefined ? this.tallest() : innerHeight;
+    // a container out of sight has no size: shrinking to nothing would lose the picture
+    if (this.width && (options.width === undefined || options.pitch === undefined) && (!boxW || !boxH)) return;
     let width = options.width,
       height = options.height,
       device: number;
