@@ -13,3 +13,4 @@ export {
 export { gray, BLACK, WHITE, INVERSE, type Color } from './color.ts';
 export type { Dither, ImageStyle } from './image.ts';
 export { registerGlyph, coverage } from './font/glyphs.ts';
+export type { GFXfont, GFXglyph } from './font/gfx.ts';

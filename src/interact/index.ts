@@ -7,7 +7,8 @@ export interface Drag {
   end?(pointer: PointerState, event: PointerEvent): void;
 }
 
-export interface Point {
+/** Columns and rows from the top left of the panel. */
+export interface Offset {
   x: number;
   y: number;
 }
@@ -37,7 +38,7 @@ export interface Zones {
    * later in a list, are above. `origin` is where their coordinates start, as for a part of a page that
    * scrolls. Returns the function that takes them away.
    */
-  add(zone: Zone | (() => readonly Zone[]), origin?: () => Point): () => void;
+  add(zone: Zone | (() => readonly Zone[]), origin?: () => Offset): () => void;
   /** Under a mouse or a pen: a finger does not hover. */
   readonly hovered: Zone | null;
   /** What the last press landed on, kept after it ends: `null` if it was on no zone. */
@@ -54,7 +55,7 @@ const inside = ({ x, y, w, h, round, hidden }: Zone, px: number, py: number): bo
 
 interface Group {
   list(): readonly Zone[];
-  origin?(): Point;
+  origin?(): Offset;
 }
 
 /**
@@ -89,7 +90,11 @@ export function createZones(panel: Bowled): Zones {
 
   const hover = (zone: Zone | null) => {
     if (zone !== hovered) {
-      hovered?.leave?.();
+      const previous = hovered;
+      hovered = null;
+      previous?.leave?.();
+      // Leaving can destroy all zones, including the one we were about to enter.
+      if (abort.signal.aborted) return;
       hovered = zone;
       zone?.enter?.();
     }
@@ -179,10 +184,12 @@ export function createZones(panel: Bowled): Zones {
     },
     update,
     destroy() {
+      if (abort.signal.aborted) return;
       abort.abort();
       groups.length = 0;
       drop();
-      hovered = pressed = null;
+      hover(null);
+      pressed = null;
       canvas.style.cursor = before;
     },
   };

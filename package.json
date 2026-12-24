@@ -33,6 +33,10 @@
       "types": "./dist/types/interact/index.d.ts",
       "default": "./dist/interact.js"
     },
+    "./input": {
+      "types": "./dist/types/input/index.d.ts",
+      "default": "./dist/input.js"
+    },
     "./motion": {
       "types": "./dist/types/motion/index.d.ts",
       "default": "./dist/motion.js"

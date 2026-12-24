@@ -317,3 +317,76 @@ test('copies can be turned, keyed, faded, mixed and cut out', () => {
   s.clearDisplay().drawSurface(sprite, 0, 0, { from: { x: 0, y: 2, w: 3, h: 1 } });
   assert.deepEqual(picture(), ['###', '...', '...']);
 });
+
+test('sizes between two pixels are rounded, everywhere in the same way', () => {
+  const s = new Surface(16, 16),
+    ones = new Uint8Array(200).fill(255),
+    size = (draw: () => Surface) => (s.clearDisplay(), lit(draw()));
+  assert.equal(
+    size(() => s.drawBitmap(0, 0, ones, 8.4, 7.6)),
+    64,
+  );
+  assert.equal(
+    size(() => s.drawPixels(0, 0, 8.4, 7.6, ones)),
+    64,
+  );
+  assert.deepEqual([...s.fillScreen().getPixels(0, 0, 3.4, 1.6)], [255, 255, 255, 255, 255, 255]);
+  const odd = new Surface(10.4, 3.6);
+  assert.deepEqual([odd.width, odd.height, odd.buffer.length], [10, 4, 40]);
+});
+
+test('bold text of any size is measured as wide as its ink', () => {
+  for (const size of [1, 2, 3, 4]) {
+    const s = new Surface(80, 48).setTextStyle({ bold: true }).drawText('HM', 0, 0, { size }),
+      ink = Math.max(...rows(s).map((row) => row.lastIndexOf('#') + 1));
+    assert.equal(s.measureText('HM', { size }).w, ink, `size ${size}`);
+  }
+});
+
+test('measured width does not depend on which digit, or which monospaced letter, comes last', () => {
+  for (const bold of [false, true])
+    for (const size of [1, 2, 3, 4]) {
+      const s = new Surface(8, 8).setTextStyle({ bold }),
+        width = (text: string) => s.measureText(text, { size }).w;
+      for (const digit of '123456789') assert.equal(width(`1${digit}`), width('10'), `${digit} at size ${size}`);
+      s.setTextStyle({ bold, mono: true });
+      for (const ch of 'il1.') assert.equal(width(`m${ch}`), width('mm'), `${ch} at size ${size}`);
+    }
+});
+
+test('a joining glyph extends into the spacing when measuring and wrapping bold text', (t) => {
+  t.after(registerGlyph('─', 'v'));
+  const s = new Surface(40, 48).setTextStyle({ bold: true }).setTextSize(2);
+  assert.deepEqual(s.measureText('H ─'), { w: 37, h: 24 });
+  assert.deepEqual(s.measureText('H ─\u200d', { width: 37 }), { w: 37, h: 24 });
+  assert.deepEqual(s.measureText('H ─', { width: 35 }), { w: 13, h: 48 });
+  s.drawText('H ─', 0, 0, { width: 35 });
+  assert.equal(s.getPixel(36, 0), 0);
+  assert.equal(s.getPixel(12, 24), 255);
+});
+
+test('a bitmap with a background draws every pixel once', () => {
+  const s = new Surface(10, 1).drawBitmap(0, 0, [0b11001000, 0b01000000], 10, 1, INVERSE, gray(255, 128));
+  assert.deepEqual([...s.buffer], [255, 255, 128, 128, 255, 128, 128, 128, 128, 255]);
+});
+
+test('a frame of a sprite sheet is cut at the edges of the sheet, at any scale', () => {
+  const sheet = new Surface(3, 1).drawPixel(0, 0, gray(10)).drawPixel(1, 0, gray(20)).drawPixel(2, 0, gray(30)),
+    copy = (x: number, scale: number, key?: number) =>
+      [...new Surface(6, 1).fillScreen(gray(1)).drawSurface(sheet, 0, 0, { from: { x, y: 0, w: 3, h: 1 }, scale, key }).buffer]; // prettier-ignore
+  assert.deepEqual(copy(1, 1), [20, 30, 1, 1, 1, 1]);
+  assert.deepEqual(copy(-1, 2), [1, 1, 10, 10, 20, 20]);
+  assert.deepEqual(copy(0, 2, 20), [10, 10, 1, 1, 30, 30]);
+});
+
+test('drawText aligns every line on x', () => {
+  const draw = (text: string, x: number, align?: 'left' | 'center' | 'right') =>
+      new Surface(64, 24).drawText(text, x, 0, { align }).buffer,
+    { w } = new Surface().measureText('Hi'),
+    { w: narrow } = new Surface().measureText('l');
+  assert.deepEqual(draw('Hi', 5, 'left'), draw('Hi', 5));
+  assert.deepEqual(draw('Hi', 64, 'right'), draw('Hi', 64 - w));
+  assert.deepEqual(draw('Hi', 32, 'center'), draw('Hi', 32 - (w >> 1)));
+  const lines = new Surface(64, 24).drawText('Hi', 64 - w, 0).drawText('l', 64 - narrow, 12);
+  assert.deepEqual(draw('Hi\nl', 64, 'right'), lines.buffer);
+});

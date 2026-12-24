@@ -43,9 +43,50 @@ oled.loop((time) => {
 - A panel on a 2D canvas, which is not repainted while the picture stays the
   same.
 - Separate imports, which cost nothing unless you use them: `/interact` for the
-  pointer, `/scroll` for scrolling pages, `/motion` for tweens and transitions,
-  `/formats` to export pictures to real displays, and `/space`, a small 3D
-  renderer (experimental).
+  pointer, `/input` for keys and multi-touch, `/scroll` for scrolling pages,
+  `/motion` for tweens and transitions, `/formats` to export pictures to real
+  displays, and `/space`, a small 3D renderer (experimental).
+
+## Text alignment
+
+`drawText` takes an `align` option: `left` (the default), `center` or `right`.
+It says which part of each line is at `x`.
+
+```ts
+oled.drawText('Title', oled.width / 2, 0, { align: 'center' });
+oled.drawText(score, oled.width, 0, { align: 'right' });
+```
+
+## Keys and touches
+
+`/input` gives each a state to read in `loop()`, and `on` for when it changes.
+
+```ts
+import { createKeys, createTouches } from '@agazzipietro/bowled/input';
+
+const keys = createKeys(oled); // keys.down.has('ArrowLeft')
+const touches = createTouches(oled); // touches.all
+
+keys.on('down', (code) => code === 'Space' && jump());
+```
+
+Keys are read only while the panel has the focus, which a click on it gives.
+
+## Fonts
+
+Bowled supports Adafruit GFX fonts in addition to its built-in font. It does not
+include any: use a `.h` file from the library's `Fonts` folder or create one
+with `fontconvert`. Check the font's license before use.
+
+```ts
+import { parseGFXFont } from '@agazzipietro/bowled/formats';
+
+const source = await (await fetch('FreeSans9pt7b.h')).text();
+
+oled.setFont(parseGFXFont(source));
+oled.setCursor(0, 16).print('Hello');
+oled.setFont(); // back to the built-in font
+```
 
 ## How it works
 
@@ -87,11 +128,6 @@ of the buffer as they are.
 
 Large panels that animate on every frame are the heaviest case. Their frame
 times have not been measured.
-
-## Open points
-
-- **Dots:** pixels are solid squares. Round dots are not supported.
-- **Gaps:** there is no space between pixels, and no option to add one.
 
 ## Development
 

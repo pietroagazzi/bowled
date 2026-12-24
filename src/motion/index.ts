@@ -38,7 +38,9 @@ export const mixes: Record<Transition, Mix> = {
   fade: (_x, _y, _w, _h, p) => p,
   dissolve: (x, y, _w, _h, p) => (BAYER[((y & 7) << 3) | (x & 7)] < p * 64 ? 1 : 0),
   wipe: (x, _y, w, _h, p) => (x < p * w ? 1 : 0),
-  iris: (x, y, w, h, p) => (Math.hypot(x + 0.5 - w / 2, y + 0.5 - h / 2) < (p * Math.hypot(w, h)) / 2 ? 1 : 0),
+  // squared distances: `Math.hypot` is slow for something done at every pixel
+  iris: (x, y, w, h, p) =>
+    p > 0 && (x + 0.5 - w / 2) ** 2 + (y + 0.5 - h / 2) ** 2 < (p * p * (w * w + h * h)) / 4 ? 1 : 0,
 };
 
 /**
@@ -73,7 +75,7 @@ export function reveal(surface: Surface, progress: number, kind: Transition | Mi
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) buffer[i] = buffer[i] * mix(x, y, w, h, p) + 0.5;
 }
 
-export interface MarqueeOptions extends Omit<TextOptions, 'width'> {
+export interface MarqueeOptions extends Omit<TextOptions, 'width' | 'align'> {
   /** Columns between one copy of the text and the next; 8 × the text size by default. */
   gap?: number;
 }
