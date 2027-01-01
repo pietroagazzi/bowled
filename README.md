@@ -2,13 +2,13 @@
 
 ![A sketch typed on the panel, then a bowling strike and the name Bowled][cover]
 
-Bowled draws a black-and-white OLED panel of square pixels in the browser. You
-draw on it from JavaScript, as on a screen driven by an Arduino: clear, draw,
-then `display()`. The API follows Adafruit GFX without the limits of a
-microcontroller. It has no runtime dependencies.
+Bowled is a pixel display for the web. It turns any element, or the whole page,
+into a screen of glowing square pixels that you draw on from JavaScript, as you
+would on an Arduino: clear, draw, then `display()`.
 
-It borrows the look and the workflow of such a screen, but it does not emulate
-any display hardware or controller: the panel is a `<canvas>` element.
+It has the look of a small OLED, with 256 levels of grey, and an API that
+follows Adafruit GFX without the limits of a microcontroller. It has no runtime
+dependencies.
 
 ## Beta
 
@@ -89,6 +89,9 @@ oled.setFont(); // back to the built-in font
 ```
 
 ## How it works
+
+Bowled borrows the look and the workflow of an OLED screen, but it does not
+emulate any display hardware or controller: the panel is a `<canvas>` element.
 
 ### The framebuffer
 

@@ -10,7 +10,7 @@ export class Title extends Scene {
   override readonly rest = { x: 0, y: 0 };
   private name = 'BOWLED';
   private brand = 'Bowled';
-  private claim = 'An OLED panel for the web, played on squares of light.';
+  private claim = 'A pixel display for the web, played on squares of light.';
   private hint = 'Throw the ball. Everything it rolls on is drawn from JavaScript.';
   private figure: Figure;
   private links = [

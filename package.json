@@ -1,7 +1,7 @@
 {
   "name": "@agazzipietro/bowled",
   "version": "0.0.2",
-  "description": "Bowled: draw on a black and white OLED panel of square pixels, with an API in the style of the Arduino graphics libraries.",
+  "description": "An OLED-style pixel display for the web. Draw on it from JavaScript like on an Arduino screen. Zero dependencies.",
   "keywords": [
     "oled",
     "pixel",
@@ -9,7 +9,12 @@
     "adafruit-gfx",
     "ssd1306",
     "canvas",
-    "bitmap-font"
+    "bitmap-font",
+    "pixel-art",
+    "retro",
+    "creative-coding",
+    "grayscale",
+    "dithering"
   ],
   "homepage": "https://pietroagazzi.github.io/bowled/",
   "bugs": "https://github.com/pietroagazzi/bowled/issues",
