@@ -1135,6 +1135,12 @@ for (const dpr of [1, 1.5, 2])
     { dpr },
   );
 
+await test('an accent typed apart from a letter the font lacks it on keeps the rest in place', async (page) => {
+  const { edges, y, pitch } = await withField(page, 'i\u0304i\u0304xyz');
+  await page.mouse.click(edges[6] + pitch / 4, y);
+  assert.deepEqual(await selected(page), [6, 6]);
+});
+
 await test('a drag and a double click select what is under them, drawn inverted', async (page) => {
   const { edges, y } = await withField(page, 'Città di Milano');
   await page.mouse.move(edges[2], y);
@@ -1250,7 +1256,7 @@ await test('without a loop, change tells when to draw again', async (page) => {
 
 await test('the styles of the page do not move or show the native controls', async (page) => {
   await page.addStyleTag({
-    content: `body #panel input { padding: 20px !important; letter-spacing: 9px; color: red; display: block; border: 5px solid }`,
+    content: `body #panel input { padding: 90px !important; width: 50px !important; letter-spacing: 9px; color: red; display: block; border: 5px solid }`,
   });
   const { edges, y, pitch } = await withField(page, 'Milano');
   await page.mouse.click(edges[4] + pitch / 4, y);

@@ -85,6 +85,9 @@ export function blankFont(widths: ReadonlyMap<number, number>): Uint8Array<Array
   return file;
 }
 
+/** As `Surface` draws it: a letter and its accent may come apart. */
+const composed = (text: string) => text.replace(/\P{M}\p{M}+/gu, (letter) => letter.normalize('NFC'));
+
 /** Characters the built-in font lacks that were typed so far: they are drawn as boxes, and as wide. */
 const lacking = new Set<string>();
 let known: Set<string> | undefined, face: FontFace | undefined;
@@ -94,7 +97,8 @@ onGlyphChange(() => (known = undefined));
 export function prepare(text = ''): void {
   let stale = !known;
   known ??= new Set([...coverage(), '\u00a0', ...lacking]);
-  for (const ch of text)
+  // the browser composes only what the font has
+  for (const ch of text + composed(text))
     if (!known.has(ch)) {
       known.add(ch);
       lacking.add(ch);
@@ -107,9 +111,9 @@ export function prepare(text = ''): void {
   face = next;
 }
 
-/** Columns that `text` takes. A letter and its accent may come apart, and are then drawn as one. */
+/** Columns that `text` takes. */
 export function widthOf(text: string): number {
   let w = 0;
-  for (const ch of text.replace(/\P{M}\p{M}+/gu, (letter) => letter.normalize('NFC'))) w += advance(ch);
+  for (const ch of composed(text)) w += advance(ch);
   return w;
 }

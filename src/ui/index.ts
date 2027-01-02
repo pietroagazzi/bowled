@@ -126,20 +126,32 @@ const LEFT = 4,
 
 const em = (pixels: number) => `${pixels / EM}em`;
 
-/** Important, as what the page says of its inputs must not move or show these. Sizes are in em: an OLED pixel is 1/16. */
-const CSS = `
-.bowled-ui{position:absolute;overflow:clip;pointer-events:none;margin:0;padding:0;border:0;
--webkit-text-size-adjust:none;text-size-adjust:none}
-.bowled-ui>*{position:absolute;box-sizing:border-box;min-width:0;min-height:0;max-width:none;max-height:none;
-margin:0;padding:0;border:0;border-radius:0;outline:0;background:none;box-shadow:none;opacity:1;color:transparent;
--webkit-text-fill-color:transparent;caret-color:transparent;appearance:none;-webkit-appearance:none;
-forced-color-adjust:none;pointer-events:auto;touch-action:manipulation;transform:none;transition:none;
-font:400 1em ${FAMILY},monospace;letter-spacing:0;word-spacing:0;text-transform:none;text-indent:0;
-text-align:left;text-shadow:none;direction:ltr;cursor:pointer}
-.bowled-ui>.bowled-text{padding:0 ${em(RIGHT)} 0 ${em(LEFT)};cursor:text;user-select:text;-webkit-user-select:text}
-.bowled-ui>::selection{background:transparent;color:transparent}
-.bowled-ui>::placeholder{color:transparent}
-.bowled-ui>:disabled{cursor:default}`.replace(/(?=[;}])(?<!})/g, '!important');
+/** Set on each element and important, as no rule of the page may move or show these. */
+const important = (css: string) => css.replaceAll(';', '!important;');
+
+const LAYER = important(
+  'position:absolute;overflow:clip;pointer-events:none;margin:0;padding:0;border:0;transform:none;' +
+    '-webkit-text-size-adjust:none;text-size-adjust:none;',
+);
+const NATIVE = important(
+  'position:absolute;box-sizing:border-box;min-width:0;min-height:0;max-width:none;max-height:none;margin:0;' +
+    'padding:0;border:0;border-radius:0;outline:0;background:none;box-shadow:none;opacity:1;color:transparent;' +
+    '-webkit-text-fill-color:transparent;caret-color:transparent;-webkit-appearance:none;appearance:none;' +
+    'forced-color-adjust:none;pointer-events:auto;touch-action:manipulation;transform:none;transition:none;' +
+    `font:400 1em ${FAMILY},monospace;letter-spacing:0;word-spacing:0;text-transform:none;text-indent:0;` +
+    'text-align:left;text-shadow:none;direction:ltr;',
+);
+const TEXT = important(`padding:0 ${em(RIGHT)} 0 ${em(LEFT)};-webkit-user-select:text;user-select:text;`);
+
+/** What cannot be set on an element. */
+const CSS = important(`.bowled-ui>*{cursor:pointer;}.bowled-ui>.bowled-text{cursor:text;}
+.bowled-ui>:disabled{cursor:default;}.bowled-ui>::placeholder{color:transparent;}
+.bowled-ui>::selection{background:transparent;color:transparent;}`);
+
+/** In em: an OLED pixel is 1/16. */
+function move({ style }: HTMLElement, box: Record<string, string>): void {
+  for (const name in box) style.setProperty(name, box[name], 'important');
+}
 
 let sheet: CSSStyleSheet | undefined;
 
@@ -214,16 +226,17 @@ export function createUI(panel: Bowled): UI {
       now = [offsetLeft, offsetTop, pitch, width, height].join();
     if (now === placed) return;
     placed = now;
-    Object.assign(layer.style, {
+    move(layer, {
       left: `${offsetLeft}px`,
       top: `${offsetTop}px`,
-      fontSize: `${pitch * EM}px`,
+      'font-size': `${pitch * EM}px`,
       width: em(width),
       height: em(height),
     });
   };
 
   layer.className = 'bowled-ui';
+  layer.style.cssText = LAYER;
   if (getComputedStyle(canvas).position === 'fixed') layer.style.setProperty('position', 'fixed', 'important');
   canvas.after(layer);
   style(layer.getRootNode() as Document | ShadowRoot);
@@ -295,7 +308,7 @@ export function createUI(panel: Bowled): UI {
         now = [x, y, width, height].join();
       if (now === at) return;
       at = now;
-      Object.assign(element.style, { left: em(x), top: em(y), width: em(width), height: em(height) });
+      move(element, { left: em(x), top: em(y), width: em(width), height: em(height) });
       if (surface.width !== width || surface.height !== height) surface = new Surface(width, height);
     };
 
@@ -308,6 +321,7 @@ export function createUI(panel: Bowled): UI {
       panel.drawSurface(surface, control.x, control.y);
     };
 
+    element.style.cssText = NATIVE + (element.className && TEXT);
     control.label = options.label;
     control.hidden = options.hidden ?? false;
     control.disabled = options.disabled ?? false;
