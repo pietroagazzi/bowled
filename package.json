@@ -42,6 +42,10 @@
       "types": "./dist/types/input/index.d.ts",
       "default": "./dist/input.js"
     },
+    "./ui": {
+      "types": "./dist/types/ui/index.d.ts",
+      "default": "./dist/ui.js"
+    },
     "./motion": {
       "types": "./dist/types/motion/index.d.ts",
       "default": "./dist/motion.js"

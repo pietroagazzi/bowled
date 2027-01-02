@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { toBitmap, toCArray, toSSD1306, toXBM } from '../src/formats/index.ts';
 import { ease, marquee, reveal, transition, tween, type Transition } from '../src/motion/index.ts';
 import { Surface } from '../src/surface.ts';
+import { createUI } from '../src/ui/index.ts';
+import { blankFont, widthOf } from '../src/ui/font.ts';
 
 const lit = (s: Surface) => s.buffer.filter((v) => v > 0).length;
 
@@ -83,4 +85,25 @@ test('a marquee fills the row from any origin, spaced by the current text size',
   marquee(sized, 'ab', 0, 0);
   marquee(given, 'ab', 0, 0, { size: 2, gap: 16 });
   assert.deepEqual(sized.buffer, given.buffer);
+});
+
+test('controls can be imported without a page, and measure text as it is drawn', () => {
+  assert.equal(typeof createUI, 'function');
+  const surface = new Surface(200, 12);
+  for (const text of ['Città di Milano', 'e\u0300', '漢🎳', '\u00ad', ''])
+    assert.equal(widthOf(text), surface.getTextBounds(text, 0, 0).w, text);
+});
+
+test('the font of the native text fields adds up', () => {
+  const file = blankFont(
+      new Map([
+        [0x1f3b3, 6],
+        [65, 5],
+      ]),
+    ),
+    view = new DataView(file.buffer);
+  let sum = 0;
+  for (let i = 0; i < file.length; i += 4) sum = (sum + view.getUint32(i)) >>> 0;
+  assert.equal(sum, 0xb1b0afba);
+  assert.equal(file.length % 4, 0);
 });

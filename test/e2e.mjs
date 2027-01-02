@@ -10,7 +10,7 @@ const engine = process.env.BOWLED_ENGINE ?? 'chromium';
 const bundle = (
   await build({
     stdin: {
-      contents: ['index', 'input/index', 'interact/index', 'scroll/index']
+      contents: ['index', 'input/index', 'interact/index', 'scroll/index', 'ui/index', 'ui/font']
         .map((entry) => `export * from './${entry}.ts';`)
         .join('\n'),
       resolveDir: fileURLToPath(new URL('../src', import.meta.url)),
@@ -1094,6 +1094,223 @@ await test('touches that pan leave the page scrolling under a finger', async (pa
   });
   assert.equal(action, '');
 });
+
+/** A panel with a field over it, and where on the page the left edge of each of its characters is. */
+const withField = (page, value, options = {}) =>
+  page.evaluate(
+    async ([value, options]) => {
+      window.oled = lib.createBowled('#panel', { width: 100, height: 75 });
+      window.ui = lib.createUI(oled);
+      window.field = ui.textField({ x: 5, y: 10, w: 90, label: 'Name', value, ...options });
+      oled.loop((time) => {
+        oled.clearDisplay();
+        ui.draw(time);
+        oled.display();
+      });
+      await document.fonts.ready;
+      await tick();
+      const box = oled.canvas.getBoundingClientRect(),
+        edges = [...value, ''].map((_, i) => box.left + (9 + lib.widthOf(value.slice(0, i))) * oled.pitch);
+      return { edges, y: box.top + 18 * oled.pitch, pitch: oled.pitch };
+    },
+    [value, options],
+  );
+const selected = (page) => page.evaluate(() => [field.element.selectionStart, field.element.selectionEnd]);
+
+for (const dpr of [1, 1.5, 2])
+  await test(
+    `a click in a text field lands between the letters as they are drawn, at density ${dpr}`,
+    async (page) => {
+      const { edges, y, pitch } = await withField(page, 'Illì WM 漢 i.'),
+        found = [];
+      for (const x of edges) {
+        await page.mouse.click(x + pitch / 4, y);
+        found.push((await selected(page))[0]);
+      }
+      assert.deepEqual(
+        found,
+        edges.map((_, i) => i),
+      );
+    },
+    { dpr },
+  );
+
+await test('an accent typed apart from a letter the font lacks it on keeps the rest in place', async (page) => {
+  const { edges, y, pitch } = await withField(page, 'i\u0304i\u0304xyz');
+  await page.mouse.click(edges[6] + pitch / 4, y);
+  assert.deepEqual(await selected(page), [6, 6]);
+});
+
+await test('a drag and a double click select what is under them, drawn inverted', async (page) => {
+  const { edges, y } = await withField(page, 'Città di Milano');
+  await page.mouse.move(edges[2], y);
+  await page.mouse.down();
+  await page.mouse.move(edges[7], y, { steps: 3 });
+  await page.mouse.up();
+  assert.deepEqual(await selected(page), [2, 7]);
+  const lit = await page.evaluate(async () => {
+    await tick();
+    const { buffer, width } = oled.snapshot(),
+      at = (i) => buffer[13 * width + 9 + lib.widthOf(field.value.slice(0, i))];
+    return [at(1), at(3), at(8)];
+  });
+  assert.deepEqual(lit, [0, 255, 0]);
+  await page.mouse.dblclick((edges[10] + edges[11]) / 2, y);
+  // Windows also takes the space after a word, but this is the last
+  assert.deepEqual(await selected(page), [9, 15]);
+});
+
+await test('text longer than its field scrolls with the caret, and is still where it is drawn', async (page) => {
+  const value = 'Il mio villaggio è più in là, oltre il fiume';
+  const { y, pitch } = await withField(page, value);
+  await page.evaluate(() => field.focus());
+  await page.keyboard.press('End');
+  const end = await page.evaluate(async () => {
+    await tick();
+    const box = oled.canvas.getBoundingClientRect(),
+      scrolled = Math.round(field.element.scrollLeft / oled.pitch);
+    return { scrolled, left: box.left + (9 - scrolled) * oled.pitch, width: lib.widthOf(field.value) };
+  });
+  assert.ok(Math.abs(end.scrolled - (end.width - 83)) <= 1, JSON.stringify(end));
+  const before = await page.evaluate(() => lib.widthOf(field.value.slice(0, -4)));
+  await page.mouse.click(end.left + (before + 0.5) * pitch, y);
+  assert.deepEqual(await selected(page), [value.length - 4, value.length - 4]);
+});
+
+await test('a text field is typed in, tells its value and keeps the keys from the panel', async (page) => {
+  await withField(page, '', { maxLength: 5 });
+  await page.evaluate(() => {
+    window.keys = lib.createKeys(oled);
+    window.log = [];
+    field.on('input', (value) => log.push(value));
+    keys.on('down', (code) => log.push(code));
+    field.focus();
+  });
+  await page.keyboard.type('a è漢bcd');
+  const r = await page.evaluate(() => {
+    field.value = 'set';
+    return { log, value: field.value, label: field.element.getAttribute('aria-label') };
+  });
+  assert.deepEqual(r, { log: ['a', 'a ', 'a è', 'a è漢', 'a è漢b'], value: 'set', label: 'Name' });
+});
+
+await test('controls work with the pointer and the keyboard, in the order they are added', async (page) => {
+  const { edges, y } = await withField(page, 'x');
+  const at = await page.evaluate(async () => {
+    window.log = [];
+    window.sound = ui.checkbox({ x: 5, y: 30, label: 'Sound' });
+    window.ok = ui.button({ x: 5, y: 50, label: 'OK' });
+    sound.on('input', (checked) => log.push(checked));
+    window.off = ok.on('press', () => log.push('press'));
+    await tick();
+    const box = oled.canvas.getBoundingClientRect();
+    return (window.at = [sound, ok].map((c) => [
+      box.left + (c.x + c.w - 2) * oled.pitch,
+      box.top + (c.y + c.h / 2) * oled.pitch,
+    ]));
+  });
+  await page.mouse.click(...at[0]);
+  await page.mouse.click(...at[1]);
+  await page.mouse.click(edges[0], y);
+  // Safari on a Mac skips buttons with Tab unless told otherwise
+  if (engine !== 'webkit') {
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await page.evaluate(() => log.splice(2)), [false, 'press']);
+  }
+  const r = await page.evaluate(() => {
+    off();
+    ok.element.click();
+    const reached = () => document.elementFromPoint(...at[1]) === ok.element,
+      before = reached();
+    ok.hidden = true;
+    return { log: log.slice(0, 2), before, after: reached(), pointer: oled.pointer.down };
+  });
+  assert.deepEqual(r, { log: [true, 'press'], before: true, after: false, pointer: false });
+});
+
+await test('without a loop, change tells when to draw again', async (page) => {
+  const r = await page.evaluate(async () => {
+    const oled = lib.createBowled('#panel', { width: 100, height: 75 }),
+      ui = lib.createUI(oled),
+      states = [],
+      field = ui.textField({ x: 0, y: 0, w: 60, label: 'Name', value: 'ab', draw: (_, s) => states.push(s) });
+    let calls = 0;
+    ui.on('change', () => {
+      calls++;
+      ui.draw();
+    });
+    ui.draw();
+    await tick();
+    const still = calls;
+    field.focus();
+    field.element.setSelectionRange(1, 2);
+    await tick(6);
+    const { focused, caret, selection, x } = states.at(-1);
+    return { still, called: calls > 0, focused, caret, selection, x };
+  });
+  assert.deepEqual(r, { still: 0, called: true, focused: true, caret: null, selection: { x: 10, w: 6 }, x: 4 });
+});
+
+await test('the styles of the page do not move or show the native controls', async (page) => {
+  await page.addStyleTag({
+    content: `body #panel input { padding: 90px !important; width: 50px !important; letter-spacing: 9px; color: red; display: block; border: 5px solid }`,
+  });
+  const { edges, y, pitch } = await withField(page, 'Milano');
+  await page.mouse.click(edges[4] + pitch / 4, y);
+  assert.deepEqual(await selected(page), [4, 4]);
+  const shown = await page.evaluate(() => {
+    field.hidden = true;
+    const { color, display } = getComputedStyle(field.element);
+    return { color, display };
+  });
+  assert.deepEqual(shown, { color: 'rgba(0, 0, 0, 0)', display: 'none' });
+});
+
+await test('controls follow a panel whose pitch changes, and leave nothing behind', async (page) => {
+  const r = await page.evaluate(async () => {
+    const box = document.querySelector('#panel'),
+      oled = lib.createBowled(box, { width: 100, height: 75 }),
+      ui = lib.createUI(oled),
+      ok = ui.button({ x: 10, y: 10, w: 20, label: 'OK' }),
+      place = () => {
+        const c = oled.canvas.getBoundingClientRect(),
+          r = ok.element.getBoundingClientRect();
+        return [(r.left - c.left) / oled.pitch, (r.top - c.top) / oled.pitch, r.width / oled.pitch].map(Math.round);
+      },
+      before = [oled.pitch, ...place()];
+    box.style.width = '230px';
+    await tick(4);
+    const after = [oled.pitch, ...place()];
+    ui.destroy();
+    oled.destroy();
+    return { before, after, left: box.childElementCount };
+  });
+  assert.deepEqual(r, { before: [4, 10, 10, 20], after: [2, 10, 10, 20], left: 0 });
+});
+
+if (engine === 'chromium')
+  await test('what an input method is working on is underlined', async (page) => {
+    await withField(page, 'ab');
+    await page.evaluate(() => {
+      field.focus();
+      field.element.setSelectionRange(1, 1);
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: 'かな', selectionStart: 2, selectionEnd: 2 });
+    const underline = () =>
+      page.evaluate(async () => {
+        await tick();
+        const { buffer, width } = oled.snapshot();
+        return [...buffer.subarray(24 * width + 8, 24 * width + 32)].map((v) => (v ? 1 : 0)).join('');
+      });
+    assert.match(await underline(), /^0{7}1{11,12}0+$/);
+    await cdp.send('Input.insertText', { text: '仮名' });
+    assert.match(await underline(), /^0+1?0+$/);
+    assert.equal(await page.evaluate(() => field.value), 'a仮名b');
+  });
 
 await browser.close();
 server.close();
