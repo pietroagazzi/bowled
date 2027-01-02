@@ -1,5 +1,6 @@
 /**
- * 5×7 bitmap font, hand drawn for this library. It covers printable ASCII.
+ * 5×7 bitmap font, hand drawn for this library. It covers printable ASCII, Latin-1
+ * and typographic punctuation.
  *
  * Each token is a character followed by one base-32 digit per row, top to bottom:
  * the five bits of the digit are the five columns (16 = leftmost). Rows 0-6 sit
@@ -18,6 +19,24 @@ lgggggg8 m00qllll n00mphhh o00ehhhe p00uhhhugg q00fhhhf11 r00mpggg s00fge1u t88s
 w00hhlla x00ha4ah y00hhhhf1e z00v248v {688g886 |ggggggggg }o44244o ~008l2
 `;
 
+/**
+ * The characters past ASCII. Same tokens, but the rows count from the top of the line, so that
+ * accents have the three rows above the capitals: rows 0-1 over a capital, 2-3 over a small letter.
+ * Accented letters repeat the drawing of their base letter: a change to one belongs to both.
+ * `node scripts/glyphs.mjs` draws them all.
+ */
+const EXTENDED = `
+¡000g0ggggg ¢0004fkkkf4 £000698s88v ¤0000heaeh ¥000ha4v4v4 ¦000ggg0ggg §000egcic2s ¨000a ©000ehnknhe ª000c2eie0u «00005aka5 ¬00000v11
+®000ehttphe ¯000v °000ciic ±00044v440v ²000s4sgs ³000s4s4s ´0008g µ00000hhhjtgg ¶000fttd555 ·000000g ¸00000000008g ¹0008o88s
+º000ciic0u »0000ka5ak ¼000ggi4am2 ½000ggi4b27 ¾000o8p4am2 ¿00040488he À840ehhvhhh Á240ehhvhhh Â4a0ehhvhhh Ãdm0ehhvhhh Ä0a0ehhvhhh Å4a4ehhvhhh
+Æ000fkkukkn Ç000ehggghe4c È840vgguggv É240vgguggv Ê4a0vgguggv Ë0a0vgguggv Ìg80s88888s Í480s88888s Î8k0s88888s Ï0k0s88888s Ð000sihthis Ñdm0hhpljhh
+Ò840ehhhhhe Ó240ehhhhhe Ô4a0ehhhhhe Õdm0ehhhhhe Ö0a0ehhhhhe ×0000ha4ah Ø000dijlp9m Ù840hhhhhhe Ú240hhhhhhe Û4a0hhhhhhe Ü0a0hhhhhhe Ý240hhha444
+Þ000guhhugg ß000ehhmhhm à00840e1fhf á00240e1fhf â004a0e1fhf ã00dm0e1fhf ä000a0e1fhf å04a40e1fhf æ00000a5fkb ç00000egghe4c è00840ehvge é00240ehvge
+ê004a0ehvge ë000a0ehvge ì00g8088888 í0048088888 î008k088888 ï000k088888 ð000a4afhhe ñ00dm0mphhh ò00840ehhhe ó00240ehhhe ô004a0ehhhe õ00dm0ehhhe
+ö000a0ehhhe ÷000040v04 ø00000djlpm ù00840hhhjd ú00240hhhjd û004a0hhhjd ü000a0hhhjd ý00240hhhhf1e þ000gguhhhugg ÿ000a0hhhhf1e –00000v —00000v
+‘0008gg ’000gg8 “0009ii ”000ii9 …000000000l €00078u8u87
+`;
+
 export interface Glyph {
   /** Width in cells, side bearing excluded. */
   w: number;
@@ -34,20 +53,22 @@ export const DESCENT = 2;
 export const LINE = ASCENT + DESCENT;
 const CAP_ROW = 3;
 
+/** Rows from the top of the line. */
 const table = new Map<string, string>([[' ', '']]);
-for (const token of SOURCE.split(/\s+/)) if (token) table.set(token[0], token.slice(1));
+for (const token of SOURCE.split(/\s+/)) if (token) table.set(token[0], '0'.repeat(CAP_ROW) + token.slice(1));
+for (const token of EXTENDED.split(/\s+/)) if (token) table.set(token[0], token.slice(1));
 
 /** Drawn in place of any character the font lacks. */
 export const MISSING = '□';
-const MISSING_ROWS = '0vhhhv';
+const MISSING_ROWS = '0000vhhhv';
 
 /** Glyphs added at runtime, rows from the top of the line. They win over the built-in ones. */
 const extra = new Map<string, { rows: string }[]>();
 const listeners = new Set<() => void>();
 
-function parse(src: string, keepWidth: boolean, from = CAP_ROW): Glyph {
+function parse(src: string, keepWidth: boolean): Glyph {
   const rows = new Uint8Array(LINE);
-  for (let i = 0; i < src.length && from + i < LINE; i++) rows[from + i] = parseInt(src[i], 32);
+  for (let i = 0; i < src.length && i < LINE; i++) rows[i] = parseInt(src[i], 32);
   return keepWidth ? { w: 5, rows } : trim(rows);
 }
 
@@ -59,7 +80,7 @@ const fixed = (ch: string): boolean => (ch >= '0' && ch <= '9') || /[\u2500-\u25
 
 function source(ch: string): Glyph | null {
   const own = extra.get(ch)?.at(-1)?.rows;
-  if (own !== undefined) return parse(own, fixed(ch), 0);
+  if (own !== undefined) return parse(own, fixed(ch));
   const src = ch === MISSING ? MISSING_ROWS : table.get(ch);
   return src === undefined ? null : parse(src, fixed(ch));
 }
@@ -110,7 +131,7 @@ function trim(rows: Uint8Array): Glyph {
   return { w: right - left + 1, rows };
 }
 
-/** Hand-tuned 1× bold bitmaps (6 bits wide, rows 3–9) for glyphs where smearing misplaces pixels. */
+/** Hand-tuned 1× bold bitmaps (6 bits wide, ending on the baseline) for glyphs where smearing misplaces pixels. */
 const BOLD_1X: Record<string, readonly number[]> = {
   G: [0b011110, 0b110011, 0b110000, 0b110111, 0b110011, 0b110011, 0b011110],
   h: [0b110000, 0b110000, 0b111110, 0b110011, 0b110011, 0b110011, 0b110011],
@@ -122,6 +143,8 @@ const BOLD_1X: Record<string, readonly number[]> = {
   W: [0b110011, 0b110011, 0b110011, 0b101101, 0b101101, 0b111111, 0b110011],
   w: [0b000000, 0b000000, 0b110011, 0b110011, 0b101101, 0b111111, 0b110011],
 };
+// the bold N under its tilde
+BOLD_1X['Ñ'] = [0b011011, 0b110110, 0, ...BOLD_1X.N];
 
 const cache = new Map<string, Glyph | null>();
 
@@ -137,14 +160,14 @@ export function glyph(ch: string): Glyph | null {
     const b = extra.has(ch) ? undefined : BOLD_1X[ch];
     if (g && b) {
       g.bold = new Uint8Array(LINE);
-      g.bold.set(b, CAP_ROW);
+      g.bold.set(b, ASCENT - b.length);
     }
   }
   cache.set(ch, g);
   return g;
 }
 
-/** Every character the font covers, sorted by code point: printable ASCII and the glyphs added at runtime. */
+/** Every character the font covers, sorted by code point, with the glyphs added at runtime. */
 export function coverage(): string[] {
   return [...new Set([...table.keys(), ...extra.keys()])].sort((a, b) => a.charCodeAt(0) - b.charCodeAt(0));
 }
