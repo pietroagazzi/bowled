@@ -338,7 +338,9 @@ export function createUI(panel: Bowled): UI {
 
       let composed: { from: number; length: number } | null = null,
         seen = '',
-        since = 0;
+        since = 0,
+        told = element.value,
+        fresh = false;
 
       const read = (common: ControlState, _: Control, time?: number): TextFieldState => {
         const { value, placeholder, selectionStart, selectionEnd, selectionDirection } = element,
@@ -370,8 +372,13 @@ export function createUI(panel: Bowled): UI {
         };
       };
       const { control, listen } = add(element, options, options.w, LINE + 6, read, drawTextField);
-      // before the browser lays out a character it has no width for
-      listen('input', () => prepare(element.value));
+      // ahead of the listeners of the app, and before the browser lays out a character it has no width for
+      listen('input', () => {
+        prepare(element.value);
+        // Safari also tells of what `maxLength` kept out
+        fresh = element.value !== told;
+        told = element.value;
+      });
       listen('compositionstart', () => (composed = { from: element.selectionStart ?? 0, length: 0 }));
       element.addEventListener('compositionupdate', ({ data }) => composed && (composed.length = data.length));
       listen('compositionend', () => (composed = null));
@@ -383,11 +390,13 @@ export function createUI(panel: Bowled): UI {
           set(value: string) {
             prepare(value);
             element.value = value;
+            told = element.value;
           },
           enumerable: true,
         },
         on: {
-          value: (_: 'input', listener: (value: string) => void) => listen('input', () => listener(element.value)),
+          value: (_: 'input', listener: (value: string) => void) =>
+            listen('input', () => fresh && listener(element.value)),
         },
       }) as TextField;
     },
