@@ -43,9 +43,10 @@ oled.loop((time) => {
 - A panel on a 2D canvas, which is not repainted while the picture stays the
   same.
 - Separate imports, which cost nothing unless you use them: `/interact` for the
-  pointer, `/input` for keys and multi-touch, `/scroll` for scrolling pages,
-  `/motion` for tweens and transitions, `/formats` to export pictures to real
-  displays, and `/space`, a small 3D renderer (experimental).
+  pointer, `/input` for keys and multi-touch, `/ui` for text fields and other
+  controls, `/scroll` for scrolling pages, `/motion` for tweens and transitions,
+  `/formats` to export pictures to real displays, and `/space`, a small 3D
+  renderer (experimental).
 
 ## Text alignment
 
@@ -71,6 +72,41 @@ keys.on('down', (code) => code === 'Space' && jump());
 ```
 
 Keys are read only while the panel has the focus, which a click on it gives.
+
+## Text fields and controls
+
+`/ui` has a text field, a checkbox and a button. Each is a native element that
+nobody sees, placed over the panel and drawn in its pixels, so keyboard layouts,
+input methods, copy and paste, Tab and screen readers work as on any page.
+
+```ts
+import { createUI } from '@agazzipietro/bowled/ui';
+
+const ui = createUI(oled);
+const name = ui.textField({ x: 4, y: 4, w: 80, label: 'Name', maxLength: 12 });
+const sound = ui.checkbox({ x: 4, y: 28, label: 'Sound' });
+const ok = ui.button({ x: 4, y: 46, label: 'OK' });
+
+ok.on('press', () => start(name.value, sound.checked));
+
+oled.loop((time) => {
+  oled.clearDisplay();
+  ui.draw(time); // without the time, the caret does not blink
+  oled.display();
+});
+```
+
+- Without a `loop()`, draw again when `ui.on('change', …)` calls: a value, the
+  focus, the selection or a press has changed.
+- A control that is not drawn can still be reached. Set `hidden`, or call its
+  `destroy()`, when it leaves the screen.
+- `label` is what screen readers say. A text field does not show it.
+- `draw(surface, state)` in the options replaces the look of a control. In a
+  text field, draw the text with the built-in font from `state.x`, which is
+  where the browser has it.
+- `x` and `y` start at the top left of the panel: call `ui.draw()` with the
+  origin there.
+- Call `ui.destroy()` before you destroy the panel.
 
 ## Fonts
 
