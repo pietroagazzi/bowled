@@ -223,14 +223,27 @@ test('spaces of any kind are spaces, and what is not meant to be seen is not dra
   assert.equal(width('漢'), width('□'));
 });
 
-test('the font covers printable ASCII, and draws a box for the rest', () => {
-  assert.deepEqual(
-    coverage(),
-    Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)),
-  );
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => String.fromCharCode(from + i));
+
+test('the font covers ASCII, Latin-1 and typographic punctuation, and draws a box for the rest', () => {
+  assert.deepEqual(coverage(), [
+    ...range(0x20, 0x7e),
+    // not the no-break space, which is a space, nor the soft hyphen, which is not seen
+    ...range(0xa1, 0xac),
+    ...range(0xae, 0xff),
+    ...'–—‘’“”…€',
+  ]);
   const draw = (text: string) => rows(new Surface(64, 12).print(text));
   assert.deepEqual(draw('į'), draw('□'));
-  assert.deepEqual(draw('cafe\u0301.txt'), draw('caf□.txt'), 'a letter and its accent are one character');
+  assert.deepEqual(draw('cafe\u0301.txt'), draw('café.txt'), 'a letter and its accent are one character');
+});
+
+test('an accented letter is its base letter with a mark outside it', () => {
+  const draw = (ch: string, bold = false) => rows(new Surface(8, 12).setTextStyle({ bold }).drawText(ch, 0, 0));
+  for (const ch of 'ÀÉÑÖÛ') assert.deepEqual(draw(ch).slice(3, 10), draw(ch.normalize('NFD')[0]).slice(3, 10), ch);
+  for (const ch of 'àéñöû') assert.deepEqual(draw(ch).slice(5, 10), draw(ch.normalize('NFD')[0]).slice(5, 10), ch);
+  assert.deepEqual(draw('Ñ', true).slice(3, 10), draw('N', true).slice(3, 10), 'hand-tuned bold');
 });
 
 test('measured text is as wide as its ink', () => {
